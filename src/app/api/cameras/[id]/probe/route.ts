@@ -4,10 +4,15 @@ import { prisma } from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { decrypt } from '@/lib/crypto/encryption'
-import { buildCredentialedRtspUrl } from '@/lib/streaming'
+import {
+  buildCredentialedRtspUrl,
+  providerForCamera,
+  registerCameraStream,
+  streamKeyFor,
+} from '@/lib/streaming'
 
 /**
- * Probe RTSP stream connectivity using FFprobe
+ * Probe RTSP stream connectivity (via the media server, or FFprobe)
  * Updates camera status to ONLINE/OFFLINE based on result
  *
  * POST /api/cameras/[id]/probe
@@ -36,16 +41,21 @@ export async function POST(
       return NextResponse.json({ error: 'No RTSP URL configured' }, { status: 400 })
     }
 
-    // Build RTSP URL with decrypted credentials, correctly URL-encoded (shared
-    // helper — same @-in-password handling as the streaming layer).
-    const rtspUrl = buildCredentialedRtspUrl({
-      rtspUrl: camera.rtspUrl,
-      username: camera.username ? decrypt(camera.username) : null,
-      password: camera.password ? decrypt(camera.password) : null,
-    })
-
-    // Probe the RTSP stream using ffprobe
-    const probeResult = await probeRtspStream(rtspUrl)
+    // Pull cameras are tested through the media server that actually streams
+    // them: the web tier may have no ffprobe and may not reach the camera's
+    // network. Set CAMERA_PROBE_MODE=ffprobe to probe from this server instead.
+    const probeResult =
+      camera.sourceMode !== 'EDGE_PUSH' && process.env.CAMERA_PROBE_MODE !== 'ffprobe'
+        ? await probeViaMediaServer(camera)
+        : await probeRtspStream(
+            // Decrypted credentials, correctly URL-encoded (same @-in-password
+            // handling as the streaming layer).
+            buildCredentialedRtspUrl({
+              rtspUrl: camera.rtspUrl,
+              username: camera.username ? decrypt(camera.username) : null,
+              password: camera.password ? decrypt(camera.password) : null,
+            })
+          )
 
     // Update camera status in DB
     const newStatus = probeResult.success ? 'ONLINE' : 'OFFLINE'
@@ -99,6 +109,39 @@ interface ProbeResult {
   fps?: number
   codec?: string
   error?: string
+}
+
+/**
+ * Ask the media server to (re)pull the camera, then wait up to ~10s for the
+ * stream to become ready. Ready means the media server is receiving tracks
+ * from the camera, the same path a viewer's playback uses.
+ */
+async function probeViaMediaServer(
+  camera: Parameters<typeof registerCameraStream>[0]
+): Promise<ProbeResult> {
+  try {
+    await registerCameraStream(camera)
+  } catch (error) {
+    logger.warn('probe: media server registration failed', {
+      cameraId: camera.id,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return { success: false, error: 'Media server is not reachable' }
+  }
+
+  const provider = providerForCamera(camera)
+  const key = streamKeyFor(camera)
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const health = await provider.health(key)
+    if (health.ready) {
+      return { success: true, codec: health.tracks?.join(', ') }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  return {
+    success: false,
+    error: 'Media server could not read the camera (check the RTSP address, login and network)',
+  }
 }
 
 /** Parse an FFprobe rational frame-rate string ("num/den") to a number. */
