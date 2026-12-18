@@ -190,11 +190,14 @@ export async function proxy(request: NextRequest) {
 
   // Check parking-lot status route (public kiosk endpoint)
   const isParkingLotStatus = /^\/api\/parking-lots\/[^/]+\/status$/.test(pathname)
+  // Find My Car lookup (public page): anonymous GET only. Unlike the routes in
+  // PUBLIC_API_ROUTES it stays rate limited, since anyone can query it by plate.
+  const isFindCar = method === 'GET' && pathname === '/api/find-car'
 
   // Verify authentication for protected routes
   let userId: string | undefined
   let authResult: AuthResult | undefined
-  if (isProtectedRoute || (isApiRoute && !isPublicApiRoute && !isParkingLotStatus)) {
+  if (isProtectedRoute || (isApiRoute && !isPublicApiRoute && !isParkingLotStatus && !isFindCar)) {
     authResult = await verifyAuth(request)
     userId = authResult.userId
 
