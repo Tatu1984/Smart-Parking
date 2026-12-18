@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { logger } from '@/lib/logger'
+import { toggleFullscreen as toggleElementFullscreen, useIsFullscreen } from '@/lib/utils/fullscreen'
 import {
   Play,
   Pause,
@@ -52,7 +53,8 @@ export function WebRTCStream({
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const statsIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const [streamState, setStreamState] = useState<StreamState>('idle')
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const isFullscreen = useIsFullscreen(containerRef)
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [retryCount, setRetryCount] = useState(0)
   const [connectionStats, setConnectionStats] = useState<{
@@ -278,8 +280,12 @@ export function WebRTCStream({
 
   // Toggle fullscreen
   const toggleFullscreen = () => {
-    setIsFullscreen(!isFullscreen)
-    onFullscreen?.()
+    // A parent that passes onFullscreen owns fullscreen for the whole view.
+    if (onFullscreen) {
+      onFullscreen()
+      return
+    }
+    void toggleElementFullscreen(containerRef.current, videoRef.current)
   }
 
   // Auto-play on mount if enabled
@@ -328,10 +334,9 @@ export function WebRTCStream({
   }
 
   return (
-    <Card
-      className={`overflow-hidden ${isFullscreen ? 'fixed inset-4 z-50' : ''} ${className}`}
-    >
-      <CardContent className="p-0 relative">
+    <div ref={containerRef} className={`${className} [&:fullscreen]:bg-black`}>
+    <Card className="overflow-hidden [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none [:fullscreen_&]:border-0">
+      <CardContent className="p-0 relative [:fullscreen_&]:h-full">
         {/* Camera Name Header */}
         <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-2 bg-gradient-to-b from-black/70 to-transparent">
           <div className="flex items-center gap-2">
@@ -343,7 +348,7 @@ export function WebRTCStream({
         </div>
 
         {/* Video Container */}
-        <div className="relative aspect-video bg-gray-900 flex items-center justify-center">
+        <div className="relative aspect-video bg-gray-900 flex items-center justify-center [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:bg-black">
           {/* WebRTC Video Element */}
           <video
             ref={videoRef}
@@ -478,6 +483,7 @@ export function WebRTCStream({
         )}
       </CardContent>
     </Card>
+    </div>
   )
 }
 

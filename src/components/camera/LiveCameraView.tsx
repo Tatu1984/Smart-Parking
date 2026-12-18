@@ -29,6 +29,7 @@ import {
 import { HlsPlayer, type HlsPlayerState } from './HlsPlayer'
 import { WebRTCStream } from './WebRTCStream'
 import { logger } from '@/lib/logger'
+import { toggleFullscreen as toggleElementFullscreen, useIsFullscreen } from '@/lib/utils/fullscreen'
 
 export interface LiveCameraViewProps {
   cameraId: string
@@ -62,11 +63,12 @@ export function LiveCameraView({
   onSnapshot,
 }: LiveCameraViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const isFullscreen = useIsFullscreen(containerRef)
   const [config, setConfig] = useState<PlaybackConfig | null>(null)
   const [mode, setMode] = useState<'hls' | 'webrtc'>(transport)
   const [playerState, setPlayerState] = useState<HlsPlayerState>('idle')
   const [loadError, setLoadError] = useState<string>('')
-  const [isFullscreen, setIsFullscreen] = useState(false)
 
   const fetchPlayback = useCallback(async () => {
     setLoadError('')
@@ -110,8 +112,10 @@ export function LiveCameraView({
     link.click()
   }
 
+  // Real browser fullscreen. A CSS 'fixed' overlay breaks inside dialogs,
+  // whose transform makes 'fixed' relative to the dialog, not the screen.
   const toggleFullscreen = () => {
-    setIsFullscreen((v) => !v)
+    void toggleElementFullscreen(containerRef.current, videoRef.current)
     onFullscreen?.()
   }
 
@@ -133,7 +137,7 @@ export function LiveCameraView({
   // WebRTC mode delegates to the existing WHEP player on the same path.
   if (mode === 'webrtc' && status === 'ONLINE') {
     return (
-      <div className={isFullscreen ? 'fixed inset-4 z-50' : className}>
+      <div ref={containerRef} className={`${className} [&:fullscreen]:bg-black`}>
         <WebRTCStream
           streamId={config?.path || cameraId}
           cameraName={cameraName}
@@ -155,8 +159,9 @@ export function LiveCameraView({
   }
 
   return (
-    <Card className={`overflow-hidden ${isFullscreen ? 'fixed inset-4 z-50' : ''} ${className}`}>
-      <CardContent className="p-0 relative">
+    <div ref={containerRef} className={`${className} [&:fullscreen]:bg-black`}>
+    <Card className="overflow-hidden [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none [:fullscreen_&]:border-0">
+      <CardContent className="p-0 relative [:fullscreen_&]:h-full">
         {/* Header */}
         <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-2 bg-gradient-to-b from-black/70 to-transparent">
           <div className="flex items-center gap-2">
@@ -166,7 +171,7 @@ export function LiveCameraView({
           {statusBadge()}
         </div>
 
-        <div className="relative aspect-video bg-gray-900 flex items-center justify-center">
+        <div className="relative aspect-video bg-gray-900 flex items-center justify-center [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:bg-black">
           {status === 'ONLINE' && config && (
             <HlsPlayer
               src={config.hlsUrl}
@@ -243,6 +248,7 @@ export function LiveCameraView({
         )}
       </CardContent>
     </Card>
+    </div>
   )
 }
 

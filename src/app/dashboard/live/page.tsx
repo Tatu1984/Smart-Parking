@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import { toggleFullscreen } from '@/lib/utils/fullscreen'
 
 interface CameraFeed {
   id: string
@@ -67,7 +68,6 @@ export default function LiveViewPage() {
   const [stats, setStats] = useState<DashboardStats>({ totalSlots: 0, occupiedSlots: 0, availableSlots: 0 })
   const [loading, setLoading] = useState(true)
   const [gridLayout, setGridLayout] = useState<'1x1' | '2x2' | '3x3'>('2x2')
-  const [selectedCamera, setSelectedCamera] = useState<string | null>(null)
   const [connected, setConnected] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -321,7 +321,10 @@ export default function LiveViewPage() {
             <div className={cn('grid gap-4', getGridClass())}>
               {visibleCameras.map((camera) => (
                 <Card key={camera.id} className="overflow-hidden">
-                  <div className="aspect-video bg-slate-900 relative flex items-center justify-center">
+                  <div
+                    data-camera-tile
+                    className="aspect-video bg-slate-900 relative flex items-center justify-center [&:fullscreen]:bg-black"
+                  >
                     {camera.status === 'ONLINE' ? (
                       <LiveCameraView
                         cameraId={camera.id}
@@ -363,7 +366,11 @@ export default function LiveViewPage() {
                       variant="ghost"
                       size="icon"
                       className="absolute bottom-2 right-2 h-8 w-8 bg-black/50 text-white hover:bg-black/70"
-                      onClick={() => setSelectedCamera(camera.id)}
+                      title="Full screen"
+                      onClick={(e) => {
+                        const tile = e.currentTarget.closest<HTMLElement>('[data-camera-tile]')
+                        void toggleFullscreen(tile, tile?.querySelector('video'))
+                      }}
                     >
                       <Maximize2 className="h-4 w-4" />
                     </Button>
