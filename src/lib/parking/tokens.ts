@@ -243,18 +243,18 @@ export async function allocateSlot(data: {
       zone_code: string
       zone_level: number
     }>>`
-      SELECT s.id, s.slot_number as "slotNumber", z.id as zone_id, z.name as zone_name, z.code as zone_code, z.level as zone_level
+      SELECT s.id, s."slotNumber" as "slotNumber", z.id as zone_id, z.name as zone_name, z.code as zone_code, z.level as zone_level
       FROM slots s
-      JOIN zones z ON s.zone_id = z.id
-      WHERE z.parking_lot_id = ${data.parkingLotId}
-        AND s.status = 'AVAILABLE'
-        AND s.is_occupied = false
-        AND s.is_under_maintenance = false
-        ${data.vehicleType ? Prisma.sql`AND (s.vehicle_type = ${data.vehicleType} OR s.vehicle_type = 'ANY')` : Prisma.empty}
-        ${data.isAccessible ? Prisma.sql`AND s.is_accessible = true` : Prisma.empty}
-        ${data.needsEvCharging ? Prisma.sql`AND s.has_ev_charger = true` : Prisma.empty}
-        ${data.preferredZoneType ? Prisma.sql`AND z.zone_type = ${data.preferredZoneType}` : Prisma.empty}
-      ORDER BY z.level ASC, z.sort_order ASC, s.slot_number ASC
+      JOIN zones z ON s."zoneId" = z.id
+      WHERE z."parkingLotId" = ${data.parkingLotId}
+        AND s.status::text = 'AVAILABLE'
+        AND s."isOccupied" = false
+        AND s."isUnderMaintenance" = false
+        ${data.vehicleType ? Prisma.sql`AND (s."vehicleType"::text = ${data.vehicleType} OR s."vehicleType"::text = 'ANY')` : Prisma.empty}
+        ${data.isAccessible ? Prisma.sql`AND s."isAccessible" = true` : Prisma.empty}
+        ${data.needsEvCharging ? Prisma.sql`AND s."hasEvCharger" = true` : Prisma.empty}
+        ${data.preferredZoneType ? Prisma.sql`AND z."zoneType"::text = ${data.preferredZoneType}` : Prisma.empty}
+      ORDER BY z.level ASC, z."sortOrder" ASC, s."slotNumber" ASC
       LIMIT 1
       FOR UPDATE SKIP LOCKED
     `
