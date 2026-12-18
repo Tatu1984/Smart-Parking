@@ -13,7 +13,7 @@ vi.mock('./tokens', async (orig) => {
   return { ...actual, createToken: tokens.createToken, completeToken: tokens.completeToken }
 })
 
-import { gateEntry, gateExit, payTransaction, GateError } from './gate'
+import { gateEntry, gateExit, payTransaction, listCompletedToday, GateError } from './gate'
 import { NoSlotAvailableError } from './tokens'
 
 beforeEach(() => vi.clearAllMocks())
@@ -110,5 +110,22 @@ describe('payTransaction', () => {
     expect(tx.paymentStatus).toBe('COMPLETED')
     expect(tx.paymentMethod).toBe('UPI')
     expect(tx.paidAt).toBeInstanceOf(Date)
+  })
+})
+
+describe('listCompletedToday', () => {
+  it('lists paid gate journeys from today, newest first', async () => {
+    db.transaction.findMany.mockResolvedValue([
+      { id: 'tx1', duration: 75, netAmount: 4720, paymentMethod: 'UPI', paidAt: new Date(), receiptNumber: 'R1',
+        token: { tokenNumber: 'TK1', licensePlate: 'KL7BJ5559' } },
+    ])
+    const rows = await listCompletedToday('lot1')
+    const where = db.transaction.findMany.mock.calls[0][0].where
+    expect(where.paymentStatus).toBe('COMPLETED')
+    expect(where.token).toEqual({ tokenType: 'ANPR' })
+    expect(where.paidAt.gte).toBeInstanceOf(Date)
+    expect(where.paidAt.gte.getHours()).toBe(0)
+    expect(rows).toEqual([{ transactionId: 'tx1', licensePlate: 'KL7BJ5559', tokenNumber: 'TK1', duration: 75,
+      netAmount: 4720, paymentMethod: 'UPI', paidAt: expect.any(Date), receiptNumber: 'R1' }])
   })
 })

@@ -114,3 +114,25 @@ export async function listPendingPayments(parkingLotId: string) {
     receiptNumber: t.receiptNumber,
   }))
 }
+
+/** Gate journeys paid today (server's day), newest first. */
+export async function listCompletedToday(parkingLotId: string) {
+  const startOfDay = new Date()
+  startOfDay.setHours(0, 0, 0, 0)
+  const rows = await prisma.transaction.findMany({
+    where: { parkingLotId, paymentStatus: 'COMPLETED', paidAt: { gte: startOfDay }, token: { tokenType: 'ANPR' } },
+    orderBy: { paidAt: 'desc' },
+    take: 50,
+    include: { token: { select: { tokenNumber: true, licensePlate: true } } },
+  })
+  return rows.map((t) => ({
+    transactionId: t.id,
+    licensePlate: t.token?.licensePlate ?? null,
+    tokenNumber: t.token?.tokenNumber ?? null,
+    duration: t.duration,
+    netAmount: t.netAmount,
+    paymentMethod: t.paymentMethod,
+    paidAt: t.paidAt,
+    receiptNumber: t.receiptNumber,
+  }))
+}

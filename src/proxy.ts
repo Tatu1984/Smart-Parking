@@ -56,7 +56,7 @@ function checkEdgeRateLimit(identifier: string): { limited: boolean; remaining: 
 }
 
 // Protected routes that require authentication
-const PROTECTED_ROUTES = ['/dashboard']
+const PROTECTED_ROUTES = ['/dashboard', '/kiosk/gate']
 const PUBLIC_ROUTES = ['/login', '/register', '/forgot-password', '/api/auth/login', '/api/auth/register']
 // Note: /api/edge/ingest and /api/realtime self-authenticate (edge: per-camera
 // Bearer token on upload + credential-free HLS playback; realtime: detection API
@@ -132,9 +132,20 @@ const CSRF_EXEMPT_ROUTES = [
   '/api/edge/ingest/', // machine-to-machine, token-authed (no browser CSRF context)
 ]
 
+/** kiosk.<domain> in production, port 3001 when running locally. */
+export function isKioskHost(host: string): boolean {
+  return host.startsWith('kiosk.') || host.endsWith(':3001')
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const method = request.method
+
+  // The kiosk has its own address (kiosk.<domain>, or port 3001 locally):
+  // its root opens the kiosk gate.
+  if (pathname === '/' && isKioskHost(request.headers.get('host') ?? request.nextUrl.host)) {
+    return NextResponse.rewrite(new URL('/kiosk/gate', request.url))
+  }
 
   // Handle CORS preflight requests
   if (method === 'OPTIONS') {
