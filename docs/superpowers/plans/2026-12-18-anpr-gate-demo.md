@@ -133,3 +133,28 @@
 - [ ] **Step 1:** `git push origin main`; wait for the Vercel production deployment to be READY.
 - [ ] **Step 2: E2E on production** (script with Playwright + API calls, demo admin): read a sample image → plate text; entry → token with slot, slot OCCUPIED; entry again → 409; `GET /api/find-car?plate=` → found; exit → bill with gross, tax 18%, net; pay UPI → COMPLETED, receipt; exit again → 404. Screenshot the page at each stage.
 - [ ] **Step 3:** Update the product doc's feature tour with a "Gate demo: plate in, plate out" section and screenshot.
+
+---
+
+## Revision: kiosk-driven demo (spec revision 2026-12-18)
+
+Task 7 (ship) is superseded: the user pushes when ready; work is committed locally.
+
+### Task 8: Billing and vehicle-type rules
+- `calculateParkingFee`: `durationHours = Math.max(1, Math.ceil(minutes / 60))`. Test: no rule, 0-minute stay → `5000`.
+- `CreateTokenInput.slotVehicleType?: VehicleType` (allocation uses it when set); `gateEntry` maps SUV and VAN to CAR slots. Test: SUV entry calls `createToken` with `vehicleType: 'SUV', slotVehicleType: 'CAR'`.
+
+### Task 9: Completed journeys + kiosk host
+- `listCompletedToday(parkingLotId)` → ANPR transactions with `paymentStatus: 'COMPLETED'` and `paidAt` today (lot timezone not needed: server day), newest first: `{ transactionId, licensePlate, tokenNumber, duration, netAmount, paymentMethod, paidAt, receiptNumber }`; `GET /api/gate-demo/active` adds `completedToday`.
+- Proxy: `isKioskHost(host)` = host starts with `kiosk.` or ends with `:3001`; on a kiosk host `/` rewrites to `/kiosk/gate`. `/kiosk/gate` requires login (redirect to `/login?from=/kiosk/gate`). Tests in `src/__tests__/proxy/`.
+
+### Task 10: Kiosk gate screen
+- `src/app/kiosk/gate/page.tsx` + `src/components/kiosk-gate/*`; reuses `PlateImage`, `PaymentStep`, `prepareImage`, `captureVideoFrame`, `format.ts`.
+- `npm run dev:kiosk` → `next dev -p 3001`.
+
+### Task 11: Admin live sessions; remove dashboard Gate Demo
+- `src/components/dashboard/LiveSessions.tsx` on the Dashboard (poll `GET /api/gate-demo/active` every 5 s, ticking timers).
+- Delete `src/app/dashboard/gate-demo` and its sidebar link.
+
+### Task 12: Verify locally on ports 3000 + 3001
+- Run both against the Neon DB and the local plate reader; Playwright: kiosk entry → admin shows plate + timer → kiosk exit → bill with ≥ 1 h → pay → admin "Completed today". Screenshots of both screens.

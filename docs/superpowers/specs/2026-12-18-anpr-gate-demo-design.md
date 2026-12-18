@@ -164,3 +164,26 @@ File layout inside `alpr-service/`, exact component structure, sample image
 selection (6–10 clear Indian plates), and tests: unit tests for plate
 normalisation and the gate API rules (already inside, not inside), plus an
 end-to-end check of entry → exit against production after deploy.
+
+## Revision 2026-12-18: the kiosk drives the journey (approved)
+
+The operator screen inside the dashboard was the wrong place. The demo is two
+screens shown side by side to the client: the **kiosk** (where the car arrives
+and leaves) and the **admin** (which watches the journey).
+
+- **Kiosk at its own address**, same codebase: `kiosk.infinititechpartners.com`
+  (CNAME `kiosk` → `cd0b698347cb4516.vercel-dns-016.com` at BigRock), and locally
+  port 3001 next to the admin on 3000. On a kiosk host, `/` opens the kiosk gate.
+- **Kiosk gate** (`/kiosk/gate`, full screen, kiosk styling): Entry and Exit modes.
+  Entry: sample car / snap camera → plate read (editable) → "Welcome <plate> →
+  Slot <n> · <zone>", ticket number, running timer. Exit: same plate → duration,
+  amount (minimum 1 hour) + 18% GST → payment (Cash/Card/UPI QR/Wallet) → "Thank
+  you" with receipt. Signed in once with an operator account (redirects to login).
+- **Minimum 1-hour charge:** every stay bills at least one hour, including the
+  no-pricing-rule fallback (previously a 0-minute stay billed ₹0 there).
+- **Vehicle types:** SUV and Van park in car slots; Bus, Truck and Bicycle get
+  "No free slot" (this lot has no slots for them).
+- **Admin "Live sessions"** panel on the Dashboard: plate, ticket, slot, ticking
+  timer for cars inside via the kiosk; "Completed today" with duration, amount and
+  payment method once paid.
+- The dashboard Gate Demo page is removed; its API and components are reused.
