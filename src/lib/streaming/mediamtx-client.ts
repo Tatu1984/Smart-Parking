@@ -28,6 +28,9 @@ export interface MediaMtxClientConfig {
   webrtcBase: string
   /** Per-request timeout in ms. */
   timeoutMs?: number
+  /** Optional Basic-auth credentials for the control API (needed when it is reachable beyond a private network). */
+  apiUser?: string
+  apiPass?: string
 }
 
 export class MediaMtxClient {
@@ -35,12 +38,16 @@ export class MediaMtxClient {
   private readonly hlsBase: string
   private readonly webrtcBase: string
   private readonly timeoutMs: number
+  private readonly authHeader?: string
 
   constructor(config: MediaMtxClientConfig) {
     this.controlUrl = config.controlUrl.replace(/\/$/, '')
     this.hlsBase = config.hlsBase.replace(/\/$/, '')
     this.webrtcBase = config.webrtcBase.replace(/\/$/, '')
     this.timeoutMs = config.timeoutMs ?? 5000
+    if (config.apiUser) {
+      this.authHeader = 'Basic ' + Buffer.from(`${config.apiUser}:${config.apiPass ?? ''}`).toString('base64')
+    }
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<Response> {
@@ -49,7 +56,10 @@ export class MediaMtxClient {
     try {
       return await fetch(`${this.controlUrl}${path}`, {
         method,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        headers: {
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(this.authHeader ? { Authorization: this.authHeader } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       })

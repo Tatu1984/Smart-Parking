@@ -100,6 +100,10 @@ const statusConfig: Record<string, { color: string; icon: typeof CheckCircle; la
   ERROR: { color: 'bg-red-500', icon: AlertTriangle, label: 'Error' },
 }
 
+// Edge Agent (on-site push) streaming is hidden for now; cameras are pulled
+// directly over RTSP by MediaMTX. Set NEXT_PUBLIC_EDGE_STREAMING=true to show it.
+const EDGE_STREAMING_ENABLED = process.env.NEXT_PUBLIC_EDGE_STREAMING === 'true'
+
 export default function CamerasPage() {
   const [cameras, setCameras] = useState<CameraData[]>([])
   const [loading, setLoading] = useState(true)
@@ -675,10 +679,12 @@ export default function CamerasPage() {
                           <Play className="mr-2 h-4 w-4" />
                           View Live Stream
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openEdgeDialog(camera)}>
-                          <Radio className="mr-2 h-4 w-4" />
-                          Edge Streaming
-                        </DropdownMenuItem>
+                        {EDGE_STREAMING_ENABLED && (
+                          <DropdownMenuItem onClick={() => openEdgeDialog(camera)}>
+                            <Radio className="mr-2 h-4 w-4" />
+                            Edge Streaming
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => setSelectedCamera(camera)}>
                           <Eye className="mr-2 h-4 w-4" />
                           View Details

@@ -21,6 +21,9 @@ export interface StreamingConfig {
   webrtcPublicBase: string
   /** Control-API request timeout (ms). */
   timeoutMs: number
+  /** Optional Basic-auth user/password for the control API. */
+  apiUser?: string
+  apiPass?: string
   /** Health poll interval (ms) for the health worker. */
   healthPollIntervalMs: number
   /** Whether the health worker should be bootstrapped by server.js. */
@@ -39,6 +42,8 @@ export function getStreamingConfig(): StreamingConfig {
     hlsPublicBase: process.env.MEDIAMTX_HLS_BASE || 'http://localhost:8888',
     webrtcPublicBase: process.env.MEDIAMTX_ENDPOINT || 'http://localhost:8889',
     timeoutMs: parseInt(process.env.MEDIAMTX_TIMEOUT_MS || '5000', 10),
+    apiUser: process.env.MEDIAMTX_API_USER || undefined,
+    apiPass: process.env.MEDIAMTX_API_PASS || undefined,
     healthPollIntervalMs: parseInt(process.env.CAMERA_HEALTH_POLL_INTERVAL_MS || '15000', 10),
     healthWorkerEnabled: process.env.CAMERA_HEALTH_WORKER_ENABLED === 'true',
     // Browser-reachable base for edge HLS. In prod this is the public app URL.
@@ -63,6 +68,8 @@ export function getStreamProvider(): StreamProvider {
     hlsBase: cfg.hlsPublicBase,
     webrtcBase: cfg.webrtcPublicBase,
     timeoutMs: cfg.timeoutMs,
+    apiUser: cfg.apiUser,
+    apiPass: cfg.apiPass,
   })
   _mediamtx = new MediaMtxProvider(client)
   return _mediamtx
