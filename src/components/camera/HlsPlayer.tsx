@@ -105,6 +105,8 @@ export function HlsPlayer({
       autoPlay={autoPlay}
       muted={muted}
       playsInline
+      // Lets a frame be drawn to a canvas (Gate Demo snapshot); MediaMTX sends CORS headers.
+      crossOrigin="anonymous"
     />
   )
 }

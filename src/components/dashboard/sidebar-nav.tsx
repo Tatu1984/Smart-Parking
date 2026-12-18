@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import {
+  ScanLine,
   LayoutDashboard,
   ParkingSquare,
   Camera,
@@ -57,6 +58,7 @@ const navigation = [
     title: 'Operations',
     items: [
       { name: 'Tokens', href: '/dashboard/tokens', icon: Ticket },
+      { name: 'Gate Demo', href: '/dashboard/gate-demo', icon: ScanLine },
       { name: 'Vehicles', href: '/dashboard/vehicles', icon: Car },
       { name: 'Transactions', href: '/dashboard/transactions', icon: CreditCard },
     ],
