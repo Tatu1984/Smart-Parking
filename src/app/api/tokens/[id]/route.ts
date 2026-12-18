@@ -25,7 +25,7 @@ export async function GET(
         allocatedSlot: {
           include: {
             zone: {
-              select: { id: true, name: true, code: true, level: true },
+              select: { id: true, name: true, code: true, level: true, zoneType: true },
             },
           },
         },
@@ -56,11 +56,10 @@ export async function GET(
     // Calculate estimated fee if still active
     let estimatedFee = 0
     if (token.status === 'ACTIVE') {
-      estimatedFee = await calculateParkingFee(
-        token.parkingLotId,
-        token.entryTime,
-        new Date()
-      )
+      estimatedFee = await calculateParkingFee(token.parkingLotId, token.entryTime, new Date(), {
+        zoneType: token.allocatedSlot?.zone.zoneType,
+        vehicleType: token.vehicleType,
+      })
     }
 
     return successResponse({

@@ -39,9 +39,22 @@ describe('calculateParkingFee', () => {
   })
 })
 
+describe('calculateParkingFee rule matching', () => {
+  it('only considers rules for the car\'s zone type and vehicle type', async () => {
+    db.pricingRule.findFirst.mockResolvedValue(null)
+    await calculateParkingFee('lot1', entry, minutesLater(30), { zoneType: 'GENERAL', vehicleType: 'CAR' })
+    const where = db.pricingRule.findFirst.mock.calls[0][0].where
+    expect(where.AND).toEqual([
+      { OR: [{ zoneTypes: { has: 'GENERAL' } }, { zoneTypes: { isEmpty: true } }] },
+      { OR: [{ vehicleTypes: { has: 'CAR' } }, { vehicleTypes: { isEmpty: true } }] },
+    ])
+  })
+})
+
 describe('completeToken', () => {
   beforeEach(() => {
-    db.token.findUnique.mockResolvedValue({ id: 't1', parkingLotId: 'lot1', entryTime: entry, allocatedSlot: { id: 's1' } })
+    db.token.findUnique.mockResolvedValue({ id: 't1', parkingLotId: 'lot1', entryTime: entry, vehicleType: 'CAR',
+      allocatedSlot: { id: 's1', zone: { zoneType: 'GENERAL' } } })
     db.pricingRule.findFirst.mockResolvedValue(null)
     db.transaction.create.mockImplementation(async ({ data }) => ({ id: 'tx1', ...data }))
     db.token.update.mockResolvedValue({ id: 't1', status: 'COMPLETED' })
@@ -57,6 +70,13 @@ describe('completeToken', () => {
     const { transaction } = await completeToken('t1', { paymentMethod: 'UPI' })
     expect(transaction.paymentStatus).toBe('COMPLETED')
     expect(transaction.paymentMethod).toBe('UPI')
+  })
+
+  it('prices the stay with the rule for the slot\'s zone and the vehicle type', async () => {
+    await completeToken('t1')
+    const where = db.pricingRule.findFirst.mock.calls[0][0].where
+    expect(where.AND[0].OR[0]).toEqual({ zoneTypes: { has: 'GENERAL' } })
+    expect(where.AND[1].OR[0]).toEqual({ vehicleTypes: { has: 'CAR' } })
   })
 
   it('frees the slot and ends the occupancy record', async () => {

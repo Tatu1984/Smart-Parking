@@ -5,7 +5,7 @@
  */
 import prisma from '@/lib/db'
 import { Prisma } from '@prisma/client'
-import type { PaymentMethod, TokenType, VehicleType } from '@prisma/client'
+import type { PaymentMethod, TokenType, VehicleType, ZoneType } from '@prisma/client'
 import { slotAllocationSchema } from '@/lib/validators'
 import { v4 as uuidv4 } from 'uuid'
 import QRCode from 'qrcode'
@@ -105,7 +105,7 @@ export async function createToken(input: CreateTokenInput) {
 export async function completeToken(tokenId: string, payment?: TokenPayment) {
   const token = await prisma.token.findUnique({
     where: { id: tokenId },
-    include: { allocatedSlot: true },
+    include: { allocatedSlot: { include: { zone: { select: { zoneType: true } } } } },
   })
   if (!token) {
     throw new Error('Token not found')
@@ -116,11 +116,10 @@ export async function completeToken(tokenId: string, payment?: TokenPayment) {
   const duration = Math.round((exitTime.getTime() - token.entryTime.getTime()) / 60000)
 
   // Calculate parking fee
-  const grossAmount = await calculateParkingFee(
-    token.parkingLotId,
-    token.entryTime,
-    exitTime
-  )
+  const grossAmount = await calculateParkingFee(token.parkingLotId, token.entryTime, exitTime, {
+    zoneType: token.allocatedSlot?.zone.zoneType,
+    vehicleType: token.vehicleType,
+  })
   const tax = Math.round(grossAmount * 0.18) // 18% GST
   const netAmount = grossAmount + tax
 
@@ -292,20 +291,36 @@ export async function allocateSlot(data: {
   })
 }
 
+/** What the car is: picks the pricing rule that applies to its zone and vehicle type. */
+export interface FeeContext {
+  zoneType?: ZoneType | null
+  vehicleType?: VehicleType | null
+}
+
 export async function calculateParkingFee(
   parkingLotId: string,
   entryTime: Date,
-  exitTime: Date
+  exitTime: Date,
+  context: FeeContext = {}
 ): Promise<number> {
   const durationMinutes = Math.round((exitTime.getTime() - entryTime.getTime()) / 60000)
   // Every stay bills at least one hour.
   const durationHours = Math.max(1, Math.ceil(durationMinutes / 60))
 
   // Get applicable pricing rule
+  // A rule with no zone/vehicle types listed applies to all of them.
+  const applies: Prisma.PricingRuleWhereInput[] = []
+  if (context.zoneType) {
+    applies.push({ OR: [{ zoneTypes: { has: context.zoneType } }, { zoneTypes: { isEmpty: true } }] })
+  }
+  if (context.vehicleType) {
+    applies.push({ OR: [{ vehicleTypes: { has: context.vehicleType } }, { vehicleTypes: { isEmpty: true } }] })
+  }
   const pricingRule = await prisma.pricingRule.findFirst({
     where: {
       parkingLotId,
       isActive: true,
+      ...(applies.length ? { AND: applies } : {}),
     },
     orderBy: { priority: 'desc' },
   })
