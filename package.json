@@ -16,7 +16,8 @@
     "db:reset": "prisma migrate reset --force && npm run db:seed",
     "demo:setup": "npm run db:push && npm run db:seed",
     "test:e2e": "playwright test",
-    "test:load": "echo 'Install k6 first: brew install k6' && k6 run load-tests/k6/scenarios/auth.js"
+    "test:load": "echo 'Install k6 first: brew install k6' && k6 run load-tests/k6/scenarios/auth.js",
+    "dev:kiosk": "next dev -p 3001"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
