@@ -5,6 +5,7 @@ import { OccupancyChart } from '@/components/dashboard/occupancy-chart'
 import { ZoneOccupancyCard } from '@/components/dashboard/zone-occupancy-card'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
 import { ParkingMap } from '@/components/dashboard/parking-map'
+import { LiveSessions } from '@/components/dashboard/live-sessions'
 import { formatCurrency, type CurrencyCode } from '@/lib/utils/currency'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import {
@@ -158,6 +159,9 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Journeys through the kiosk */}
+      <LiveSessions />
 
       {/* Live Map and Charts - Tabbed View */}
       <Tabs defaultValue="map" className="w-full">
