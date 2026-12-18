@@ -1,6 +1,6 @@
 # ANPR gate demo: plate in, plate out — design
 
-Date: 2026-12-18 · Status: awaiting approval
+Date: 2026-12-18 · Status: approved 2026-12-18 (with the vehicle-type and payment changes below)
 
 ## Intent
 
@@ -21,7 +21,9 @@ allocation, timing, pricing, and the dashboards, kiosk and Find My Car updating.
 - Entry: read plate → allocate slot → create an ANPR token → slot shows occupied
   → live timer.
 - Exit: read plate → find that car's active session → compute duration, fee,
-  18% GST → receipt → slot freed.
+  18% GST → payment step (method chosen by the operator) → receipt → slot freed.
+- All vehicle types: the operator picks the type at entry (Car, SUV, Motorcycle,
+  Bus, Truck, Van, Bicycle) and allocation matches it.
 - The rest of the product reflects it with no extra work: dashboard map, kiosk,
   Tokens, Transactions, Find My Car.
 
@@ -30,7 +32,7 @@ allocation, timing, pricing, and the dashboards, kiosk and Find My Car updating.
 - Reading plates automatically from the live CCTV stream (continuous detection).
 - Training or fine-tuning a model.
 - Gate hardware (boom barrier) control.
-- Online payment collection at exit.
+- Real payment-gateway charges at exit (payment is recorded, not charged).
 
 ## Anti-goals (failure even if it "works")
 
@@ -82,7 +84,7 @@ API share one copy:
 
 The existing routes call the extracted functions; their behaviour does not change.
 
-### 3. Gate API (`POST /api/gate-demo/read`, `POST /api/gate-demo/entry`, `POST /api/gate-demo/exit`)
+### 3. Gate API (`POST /api/gate-demo/read`, `/entry`, `/exit`, `/pay`)
 
 Authenticated; roles ADMIN, SUPER_ADMIN, OPERATOR.
 
@@ -94,8 +96,12 @@ Authenticated; roles ADMIN, SUPER_ADMIN, OPERATOR.
   is inside, not just reserved) and opens a slot occupancy record.
 - `exit` `{ parkingLotId, licensePlate }`: finds the ACTIVE token for the plate
   (404 "no car with this plate inside" otherwise) and completes it via the shared
-  logic with payment method CASH, returning duration, gross, GST, net and receipt
-  number.
+  logic with no payment method, so the transaction is PENDING. Returns duration,
+  gross, GST, net and the transaction id. The slot is freed at this point (the
+  car has left the bay).
+- `pay` `{ transactionId, paymentMethod: CASH | CARD | UPI | WALLET }`: marks the
+  PENDING transaction COMPLETED with `paidAt` and the method, and returns the
+  receipt. Refuses a transaction that is already paid.
 
 Reading is a separate step from entry/exit so the operator can correct the plate
 before confirming.
@@ -112,9 +118,10 @@ Two panels side by side, Entry gate and Exit gate:
 │ └─────────────────────────┘       │ │ └─────────────────────────┘      │
 │ Plate: [KA01AB1234 ] 94%          │ │ Plate: [KA01AB1234 ] 92%         │
 │ Vehicle: [Car ▾]   [Allow entry]  │ │                [Process exit]    │
-│ ─ Ticket TK261218-3F2A9C          │ │ ─ Receipt R-… · 00:12:41         │
+│ ─ Ticket TK261218-3F2A9C          │ │ ─ Bill · parked 00:12:41         │
 │   Slot B1-004 · Basement 1        │ │   ₹20.00 + GST ₹3.60 = ₹23.60    │
-│   Parked 00:00:37 ▲ live timer    │ │   Slot B1-004 freed              │
+│   Parked 00:00:37 ▲ live timer    │ │   Pay: (Cash)(Card)(UPI)(Wallet) │
+│                                   │ │   [Mark paid] → Receipt R-…      │
 └───────────────────────────────────┘ └──────────────────────────────────┘
 Cars inside now: KA01AB1234 (00:12:41) · MH02MN6789 (…)
 ```
@@ -126,6 +133,12 @@ Cars inside now: KA01AB1234 (00:12:41) · MH02MN6789 (…)
 - Snap draws the current video frame to a canvas. The HLS player must load with
   `crossOrigin="anonymous"` (MediaMTX already sends `Access-Control-Allow-Origin: *`),
   or Safari's native HLS taints the canvas and the snapshot fails.
+- Vehicle type: a selector with every type (Car, SUV, Motorcycle, Bus, Truck,
+  Van, Bicycle), defaulting to Car; allocation matches the type.
+- Payment step: after Process exit, the bill offers Cash, Card, UPI and Wallet.
+  UPI shows a QR of a `upi://pay` link for the amount (demo payee). Mark paid
+  calls `pay` and shows the receipt. An unpaid exit stays in a "Payment pending"
+  list until paid.
 - A "Cars inside" strip lists the demo's active ANPR tokens with live timers;
   clicking one prefills the exit plate.
 
@@ -136,10 +149,10 @@ Find My Car read the same tables.
 
 ## Builder's calls (stated, open to correction)
 
-- Exit is paid immediately as CASH; there is no payment step in the demo.
 - Fees follow the existing pricing rule; a two-minute demo stay bills one hour
   (the current rounding). No "fast-forward" clock.
-- Vehicle type defaults to Car; the operator can change it before entry.
+- The UPI payee in the QR is a placeholder demo VPA (configurable via
+  `DEMO_UPI_VPA`); no money moves.
 - Sample images come from an openly licensed source, with attribution in
   `public/demo/plates/README.md`.
 - If the plate reader is unreachable, the screen says so and still lets the
