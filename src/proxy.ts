@@ -138,7 +138,7 @@ export function isKioskHost(host: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl
+  const { pathname, searchParams } = request.nextUrl
   const method = request.method
 
   // The kiosk has its own address (kiosk.<domain>, or port 3001 locally):
@@ -238,7 +238,10 @@ export async function proxy(request: NextRequest) {
   if (isPublicRoute && pathname === '/login') {
     const { authenticated } = await verifyAuth(request)
     if (authenticated) {
-      return NextResponse.redirect(new URL('/dashboard', request.url))
+      // Send them where they were going (same-site paths only), else the dashboard.
+      const from = searchParams.get('from')
+      const target = from && from.startsWith('/') && !from.startsWith('//') && !from.includes('://') ? from : '/dashboard'
+      return NextResponse.redirect(new URL(target, request.url))
     }
   }
 

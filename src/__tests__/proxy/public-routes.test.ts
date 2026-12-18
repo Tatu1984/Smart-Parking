@@ -72,3 +72,25 @@ describe('proxy: kiosk address', () => {
     expect(res.status).not.toBe(307)
   })
 })
+
+describe('proxy: login page for a signed-in user', () => {
+  const signedInAt = async (url: string) => {
+    const token = await signToken({ userId: 'u1', email: 'op@example.com', role: 'OPERATOR', organizationId: 'o1' })
+    return proxy(new NextRequest(url, { headers: { cookie: `auth-token=${token}` } }))
+  }
+
+  it('returns to the page in ?from', async () => {
+    const res = await signedInAt('http://localhost:3001/login?from=%2F')
+    expect(res.headers.get('location')).toBe('http://localhost:3001/')
+  })
+
+  it('goes to the dashboard without ?from', async () => {
+    const res = await signedInAt('https://sparking.example.com/login')
+    expect(res.headers.get('location')).toBe('https://sparking.example.com/dashboard')
+  })
+
+  it('ignores an off-site ?from', async () => {
+    const res = await signedInAt('https://sparking.example.com/login?from=%2F%2Fevil.example.com')
+    expect(res.headers.get('location')).toBe('https://sparking.example.com/dashboard')
+  })
+})
