@@ -17,7 +17,7 @@ describe('normalizePlate', () => {
 
 describe('readPlate', () => {
   it('sends the bearer key and returns normalised plates', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       Response.json({ plates: [{ text: 'kl-7bj 5559', confidence: 0.98, box: { x1: 1, y1: 2, x2: 3, y2: 4 } }] })
     )
     vi.stubGlobal('fetch', fetchMock)

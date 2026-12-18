@@ -6,10 +6,11 @@ const db = vi.hoisted(() => ({
   transaction: { create: vi.fn() },
   slot: { update: vi.fn() },
   slotOccupancy: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
 }))
 vi.mock('@/lib/db', () => ({ default: db, prisma: db }))
 
-import { calculateParkingFee, completeToken } from './tokens'
+import { calculateParkingFee, completeToken, createToken, NoSlotAvailableError } from './tokens'
 
 const entry = new Date('2026-12-18T10:00:00Z')
 const minutesLater = (m: number) => new Date(entry.getTime() + m * 60_000)
@@ -57,5 +58,17 @@ describe('completeToken', () => {
     await completeToken('t1')
     expect(db.slot.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { status: 'AVAILABLE', isOccupied: false } })
     expect(db.slotOccupancy.updateMany).toHaveBeenCalled()
+  })
+})
+
+describe('createToken with requireSlot', () => {
+  it('throws NoSlotAvailableError and creates no token when the lot has no free slot', async () => {
+    db.$transaction.mockResolvedValue(null) // allocateSlot finds nothing
+    const tokenCreate = vi.fn()
+    ;(db.token as Record<string, unknown>).create = tokenCreate
+    await expect(
+      createToken({ parkingLotId: 'lot1', tokenType: 'ANPR', vehicleType: 'BUS', requireSlot: true })
+    ).rejects.toBeInstanceOf(NoSlotAvailableError)
+    expect(tokenCreate).not.toHaveBeenCalled()
   })
 })

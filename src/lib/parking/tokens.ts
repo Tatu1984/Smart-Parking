@@ -16,6 +16,16 @@ export interface CreateTokenInput {
   licensePlate?: string
   vehicleType?: VehicleType
   expectedDuration?: number
+  /** Refuse (NoSlotAvailableError) instead of issuing a token with no slot. */
+  requireSlot?: boolean
+}
+
+/** No free slot matched the vehicle type; no token was created. */
+export class NoSlotAvailableError extends Error {
+  constructor(public readonly vehicleType: string) {
+    super(`No free slot for ${vehicleType}`)
+    this.name = 'NoSlotAvailableError'
+  }
 }
 
 export interface TokenPayment {
@@ -33,6 +43,9 @@ export async function createToken(input: CreateTokenInput) {
     vehicleType: input.vehicleType,
   })
   const allocatedSlot = await allocateSlot(allocationData)
+  if (input.requireSlot && !allocatedSlot) {
+    throw new NoSlotAvailableError(input.vehicleType ?? 'ANY')
+  }
 
   // Generate QR code
   const qrCodeData = await QRCode.toDataURL(tokenNumber, {
