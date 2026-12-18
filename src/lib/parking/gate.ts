@@ -17,6 +17,9 @@ export class GateError extends Error {
 export const GATE_PAYMENT_METHODS = ['CASH', 'CARD', 'UPI', 'WALLET'] as const
 export type GatePaymentMethod = (typeof GATE_PAYMENT_METHODS)[number]
 
+/** SUVs and vans use car bays. */
+const SLOT_TYPE_FOR: Partial<Record<VehicleType, VehicleType>> = { SUV: 'CAR', VAN: 'CAR' }
+
 function requirePlate(raw: string): string {
   const plate = normalizePlate(raw)
   if (!plate) throw new GateError(400, 'A number plate is required')
@@ -38,6 +41,7 @@ export async function gateEntry(input: { parkingLotId: string; licensePlate: str
       tokenType: 'ANPR',
       licensePlate: plate,
       vehicleType: input.vehicleType,
+      slotVehicleType: SLOT_TYPE_FOR[input.vehicleType],
       requireSlot: true,
     })
   } catch (error) {

@@ -60,6 +60,22 @@ describe('gateEntry', () => {
   })
 })
 
+describe('gateEntry vehicle types', () => {
+  it('parks an SUV in a car slot but records it as an SUV', async () => {
+    db.token.findFirst.mockResolvedValue(null)
+    tokens.createToken.mockResolvedValue(createdToken)
+    await gateEntry({ parkingLotId: 'lot1', licensePlate: 'KA19P8488', vehicleType: 'SUV' })
+    expect(tokens.createToken).toHaveBeenCalledWith(expect.objectContaining({ vehicleType: 'SUV', slotVehicleType: 'CAR' }))
+  })
+
+  it('parks a van in a car slot', async () => {
+    db.token.findFirst.mockResolvedValue(null)
+    tokens.createToken.mockResolvedValue(createdToken)
+    await gateEntry({ parkingLotId: 'lot1', licensePlate: 'KA19P8488', vehicleType: 'VAN' })
+    expect(tokens.createToken).toHaveBeenCalledWith(expect.objectContaining({ vehicleType: 'VAN', slotVehicleType: 'CAR' }))
+  })
+})
+
 describe('gateExit', () => {
   it('returns 404 when no car with that plate is inside', async () => {
     db.token.findFirst.mockResolvedValue(null)

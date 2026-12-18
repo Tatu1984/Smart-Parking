@@ -16,6 +16,8 @@ export interface CreateTokenInput {
   licensePlate?: string
   vehicleType?: VehicleType
   expectedDuration?: number
+  /** Vehicle type to allocate a slot for, when it differs from the vehicle's own type. */
+  slotVehicleType?: VehicleType
   /** Refuse (NoSlotAvailableError) instead of issuing a token with no slot. */
   requireSlot?: boolean
 }
@@ -40,7 +42,7 @@ export async function createToken(input: CreateTokenInput) {
   // Allocate a slot
   const allocationData = slotAllocationSchema.parse({
     parkingLotId: input.parkingLotId,
-    vehicleType: input.vehicleType,
+    vehicleType: input.slotVehicleType ?? input.vehicleType,
   })
   const allocatedSlot = await allocateSlot(allocationData)
   if (input.requireSlot && !allocatedSlot) {
@@ -296,7 +298,8 @@ export async function calculateParkingFee(
   exitTime: Date
 ): Promise<number> {
   const durationMinutes = Math.round((exitTime.getTime() - entryTime.getTime()) / 60000)
-  const durationHours = Math.ceil(durationMinutes / 60)
+  // Every stay bills at least one hour.
+  const durationHours = Math.max(1, Math.ceil(durationMinutes / 60))
 
   // Get applicable pricing rule
   const pricingRule = await prisma.pricingRule.findFirst({

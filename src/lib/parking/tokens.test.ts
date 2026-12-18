@@ -28,6 +28,11 @@ describe('calculateParkingFee', () => {
     expect(await calculateParkingFee('lot1', entry, minutesLater(61))).toBe(4000)
   })
 
+  it('bills at least one hour for a zero-minute stay', async () => {
+    db.pricingRule.findFirst.mockResolvedValue(null)
+    expect(await calculateParkingFee('lot1', entry, minutesLater(0))).toBe(5000)
+  })
+
   it('falls back to Rs 50/hour without a pricing rule', async () => {
     db.pricingRule.findFirst.mockResolvedValue(null)
     expect(await calculateParkingFee('lot1', entry, minutesLater(30))).toBe(5000)
