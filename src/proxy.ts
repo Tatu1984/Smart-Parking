@@ -143,7 +143,14 @@ export async function proxy(request: NextRequest) {
 
   // The kiosk has its own address (kiosk.<domain>, or port 3001 locally):
   // its root opens the kiosk gate.
+  // The kiosk issues real tickets, so it needs a signed-in operator.
   if (pathname === '/' && isKioskHost(request.headers.get('host') ?? request.nextUrl.host)) {
+    const { authenticated } = await verifyAuth(request)
+    if (!authenticated) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('from', '/')
+      return NextResponse.redirect(loginUrl)
+    }
     return NextResponse.rewrite(new URL('/kiosk/gate', request.url))
   }
 

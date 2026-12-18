@@ -1,6 +1,8 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { NextRequest } from 'next/server'
 import { proxy } from '@/proxy'
+import { signToken } from '@/lib/auth/jwt'
 
 const BASE = 'https://sparking.example.com'
 const call = (path: string, method = 'GET', base = BASE) => proxy(new NextRequest(base + path, { method }))
@@ -33,14 +35,25 @@ describe('proxy: read-only data behind public pages', () => {
 })
 
 describe('proxy: kiosk address', () => {
-  it('opens the kiosk gate at / on kiosk.<domain>', async () => {
-    const res = await call('/', 'GET', 'https://kiosk.example.com')
+  const signedIn = async (base: string, path = '/') => {
+    const token = await signToken({ userId: 'u1', email: 'op@example.com', role: 'OPERATOR', organizationId: 'o1' })
+    return proxy(new NextRequest(base + path, { headers: { cookie: `auth-token=${token}` } }))
+  }
+
+  it('opens the kiosk gate at / on kiosk.<domain> when signed in', async () => {
+    const res = await signedIn('https://kiosk.example.com')
     expect(res.headers.get('x-middleware-rewrite')).toBe('https://kiosk.example.com/kiosk/gate')
   })
 
-  it('opens the kiosk gate at / on local port 3001', async () => {
-    const res = await call('/', 'GET', 'http://localhost:3001')
+  it('opens the kiosk gate at / on local port 3001 when signed in', async () => {
+    const res = await signedIn('http://localhost:3001')
     expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3001/kiosk/gate')
+  })
+
+  it('sends a signed-out visitor at the kiosk root to login', async () => {
+    const res = await call('/', 'GET', 'https://kiosk.example.com')
+    expect(res.status).toBe(307)
+    expect(res.headers.get('location')).toBe('https://kiosk.example.com/login?from=%2F')
   })
 
   it('leaves / alone on the admin address', async () => {
