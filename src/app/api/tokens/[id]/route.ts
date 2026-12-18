@@ -3,6 +3,7 @@ import prisma from '@/lib/db'
 import { successResponse, errorResponse, handleApiError } from '@/lib/utils/api'
 import { completeTokenSchema } from '@/lib/validators'
 import { getAuthUser } from '@/lib/auth/getAuthUser'
+import { calculateParkingFee, completeToken } from '@/lib/parking/tokens'
 
 // GET /api/tokens/[id] - Get a single token
 export async function GET(
@@ -97,82 +98,10 @@ export async function PATCH(
     // Handle token completion (exit)
     if (body.action === 'complete') {
       const data = completeTokenSchema.parse({ tokenId: id, ...body })
-      const exitTime = new Date()
-      const duration = Math.round((exitTime.getTime() - token.entryTime.getTime()) / 60000)
-
-      // Calculate parking fee
-      const grossAmount = await calculateParkingFee(
-        token.parkingLotId,
-        token.entryTime,
-        exitTime
+      const { token: updatedToken, transaction } = await completeToken(
+        id,
+        data.paymentMethod ? { paymentMethod: data.paymentMethod, paymentRef: data.paymentRef } : undefined
       )
-      const tax = Math.round(grossAmount * 0.18) // 18% GST
-      const netAmount = grossAmount + tax
-
-      // Create transaction
-      const transaction = await prisma.transaction.create({
-        data: {
-          parkingLotId: token.parkingLotId,
-          tokenId: token.id,
-          entryTime: token.entryTime,
-          exitTime,
-          duration,
-          grossAmount,
-          tax,
-          netAmount,
-          paymentStatus: data.paymentMethod ? 'COMPLETED' : 'PENDING',
-          paymentMethod: data.paymentMethod,
-          paymentRef: data.paymentRef,
-          paidAt: data.paymentMethod ? new Date() : null,
-          receiptNumber: generateReceiptNumber(),
-        },
-      })
-
-      // Update token
-      const updatedToken = await prisma.token.update({
-        where: { id },
-        data: {
-          status: 'COMPLETED',
-          exitTime,
-        },
-        include: {
-          parkingLot: {
-            select: { id: true, name: true },
-          },
-          allocatedSlot: {
-            select: {
-              id: true,
-              slotNumber: true,
-              zone: {
-                select: { name: true, code: true },
-              },
-            },
-          },
-        },
-      })
-
-      // Free up the slot
-      if (token.allocatedSlot) {
-        await prisma.slot.update({
-          where: { id: token.allocatedSlot.id },
-          data: {
-            status: 'AVAILABLE',
-            isOccupied: false,
-          },
-        })
-
-        // End occupancy record
-        await prisma.slotOccupancy.updateMany({
-          where: {
-            slotId: token.allocatedSlot.id,
-            tokenId: token.id,
-            endTime: null,
-          },
-          data: {
-            endTime: exitTime,
-          },
-        })
-      }
 
       return successResponse(
         {
@@ -238,68 +167,4 @@ export async function DELETE(
   } catch (error) {
     return handleApiError(error)
   }
-}
-
-async function calculateParkingFee(
-  parkingLotId: string,
-  entryTime: Date,
-  exitTime: Date
-): Promise<number> {
-  const durationMinutes = Math.round((exitTime.getTime() - entryTime.getTime()) / 60000)
-  const durationHours = Math.ceil(durationMinutes / 60)
-
-  // Get applicable pricing rule
-  const pricingRule = await prisma.pricingRule.findFirst({
-    where: {
-      parkingLotId,
-      isActive: true,
-    },
-    orderBy: { priority: 'desc' },
-  })
-
-  if (!pricingRule) {
-    // Default: Rs 50 per hour
-    return durationHours * 5000 // in paisa
-  }
-
-  switch (pricingRule.pricingModel) {
-    case 'FLAT_RATE':
-      return pricingRule.baseRate
-
-    case 'HOURLY':
-      const hourlyTotal = pricingRule.baseRate + (Math.max(0, durationHours - 1) * (pricingRule.hourlyRate || 0))
-      return pricingRule.dailyMaxRate
-        ? Math.min(hourlyTotal, pricingRule.dailyMaxRate)
-        : hourlyTotal
-
-    case 'SLAB':
-      if (pricingRule.slabs && Array.isArray(pricingRule.slabs)) {
-        let total = 0
-        let remainingHours = durationHours
-        const slabs = pricingRule.slabs as { upToHours: number; rate: number }[]
-
-        for (const slab of slabs.sort((a, b) => a.upToHours - b.upToHours)) {
-          if (remainingHours <= 0) break
-          const hoursInSlab = Math.min(remainingHours, slab.upToHours)
-          total += hoursInSlab * slab.rate
-          remainingHours -= hoursInSlab
-        }
-
-        return total
-      }
-      return pricingRule.baseRate
-
-    case 'FREE':
-      return 0
-
-    default:
-      return pricingRule.baseRate
-  }
-}
-
-function generateReceiptNumber(): string {
-  const date = new Date()
-  const prefix = `RCP${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`
-  const suffix = Math.random().toString(36).substring(2, 8).toUpperCase()
-  return `${prefix}-${suffix}`
 }

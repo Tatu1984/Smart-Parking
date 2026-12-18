@@ -1,0 +1,61 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const db = vi.hoisted(() => ({
+  pricingRule: { findFirst: vi.fn() },
+  token: { findUnique: vi.fn(), update: vi.fn() },
+  transaction: { create: vi.fn() },
+  slot: { update: vi.fn() },
+  slotOccupancy: { updateMany: vi.fn() },
+}))
+vi.mock('@/lib/db', () => ({ default: db, prisma: db }))
+
+import { calculateParkingFee, completeToken } from './tokens'
+
+const entry = new Date('2026-12-18T10:00:00Z')
+const minutesLater = (m: number) => new Date(entry.getTime() + m * 60_000)
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('calculateParkingFee', () => {
+  it('bills the base rate for a 2-minute stay on an hourly rule', async () => {
+    db.pricingRule.findFirst.mockResolvedValue({ pricingModel: 'HOURLY', baseRate: 2000, hourlyRate: 2000, dailyMaxRate: null })
+    expect(await calculateParkingFee('lot1', entry, minutesLater(2))).toBe(2000)
+  })
+
+  it('bills a second hour after 61 minutes on an hourly rule', async () => {
+    db.pricingRule.findFirst.mockResolvedValue({ pricingModel: 'HOURLY', baseRate: 2000, hourlyRate: 2000, dailyMaxRate: null })
+    expect(await calculateParkingFee('lot1', entry, minutesLater(61))).toBe(4000)
+  })
+
+  it('falls back to Rs 50/hour without a pricing rule', async () => {
+    db.pricingRule.findFirst.mockResolvedValue(null)
+    expect(await calculateParkingFee('lot1', entry, minutesLater(30))).toBe(5000)
+  })
+})
+
+describe('completeToken', () => {
+  beforeEach(() => {
+    db.token.findUnique.mockResolvedValue({ id: 't1', parkingLotId: 'lot1', entryTime: entry, allocatedSlot: { id: 's1' } })
+    db.pricingRule.findFirst.mockResolvedValue(null)
+    db.transaction.create.mockImplementation(async ({ data }) => ({ id: 'tx1', ...data }))
+    db.token.update.mockResolvedValue({ id: 't1', status: 'COMPLETED' })
+  })
+
+  it('leaves the transaction PENDING when no payment is given', async () => {
+    const { transaction } = await completeToken('t1')
+    expect(transaction.paymentStatus).toBe('PENDING')
+    expect(transaction.paidAt).toBeNull()
+  })
+
+  it('marks the transaction COMPLETED when paid by UPI', async () => {
+    const { transaction } = await completeToken('t1', { paymentMethod: 'UPI' })
+    expect(transaction.paymentStatus).toBe('COMPLETED')
+    expect(transaction.paymentMethod).toBe('UPI')
+  })
+
+  it('frees the slot and ends the occupancy record', async () => {
+    await completeToken('t1')
+    expect(db.slot.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { status: 'AVAILABLE', isOccupied: false } })
+    expect(db.slotOccupancy.updateMany).toHaveBeenCalled()
+  })
+})
