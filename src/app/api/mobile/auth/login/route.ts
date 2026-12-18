@@ -25,7 +25,7 @@ export const POST = withRateLimit(async function POST(request: NextRequest) {
     }
 
     if (!user.passwordHash) {
-      return errorResponse('This account uses Microsoft login', 400)
+      return errorResponse('Invalid email or password', 401)
     }
 
     const isValidPassword = await bcrypt.compare(password, user.passwordHash)

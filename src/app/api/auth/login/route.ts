@@ -36,12 +36,8 @@ export const POST = withRateLimit(async function POST(request: NextRequest) {
       return errorResponse('Account is not active', 403)
     }
 
-    // Check if user is OAuth-only (no password set)
     if (!user.passwordHash) {
-      return errorResponse(
-        'This account uses Microsoft login. Please sign in with Microsoft.',
-        400
-      )
+      return errorResponse('Invalid email or password', 401)
     }
 
     const isValidPassword = await bcrypt.compare(password, user.passwordHash)

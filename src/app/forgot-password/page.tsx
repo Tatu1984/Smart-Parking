@@ -39,7 +39,6 @@ export default function ForgotPasswordPage() {
           <CardContent>
             <div className="rounded-xl border border-border/50 bg-muted/30 p-4 text-sm text-muted-foreground space-y-2">
               <p>To reset your password, please contact your organization administrator.</p>
-              <p>If you signed in with Microsoft, use the <strong>Sign in with Microsoft</strong> button on the login page instead.</p>
             </div>
           </CardContent>
           <CardFooter className="justify-center">

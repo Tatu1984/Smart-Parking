@@ -305,7 +305,7 @@ const HTML = String.raw`<!doctype html>
           <tr><td>Framework</td><td>Next.js 16 (App Router)</td><td>React 19, React Compiler, Turbopack dev</td></tr>
           <tr><td>Language</td><td>TypeScript 5</td><td>Strict; path alias <code>@/*</code> → <code>src/*</code></td></tr>
           <tr><td>ORM / DB</td><td>Prisma 7 · PostgreSQL</td><td>Neon or <code>pg</code> adapter; snake_case table maps</td></tr>
-          <tr><td>Auth</td><td>JWT via <code>jose</code> · bcryptjs</td><td>HttpOnly cookie <code>auth-token</code>; Microsoft OAuth2 + PKCE</td></tr>
+          <tr><td>Auth</td><td>JWT via <code>jose</code> · bcryptjs</td><td>HttpOnly cookie <code>auth-token</code></td></tr>
           <tr><td>Validation</td><td>Zod 4</td><td>Shared schemas in <code>src/lib/validators</code></td></tr>
           <tr><td>Real-time</td><td>Socket.IO 4</td><td>Room-based; via <code>server.js</code></td></tr>
           <tr><td>UI</td><td>Tailwind 4 · Radix · shadcn-style</td><td><code>src/components/ui</code>; Recharts, Leaflet maps</td></tr>
@@ -377,7 +377,6 @@ npm run dev               <span class="c-com"># http://localhost:3000</span></co
           <tr><td><code>CRON_SECRET</code></td><td>No</td><td>Bearer secret for <code>/api/cron/*</code> jobs</td></tr>
           <tr><td><code>EMAIL_PROVIDER</code></td><td>No</td><td><code>console</code> (default), <code>smtp</code>, <code>resend</code>, <code>sendgrid</code></td></tr>
           <tr><td><code>STRIPE_SECRET_KEY</code></td><td>No</td><td>Enables live payments; sandbox works without it</td></tr>
-          <tr><td>Microsoft SSO</td><td>No</td><td><code>MICROSOFT_CLIENT_ID/SECRET/TENANT_ID</code> for OAuth</td></tr>
         </tbody>
       </table></div>
       <p class="muted">* Required for the detection endpoint to function; if unset, that route returns a "not configured" error.</p>
@@ -443,7 +442,7 @@ npm run dev               <span class="c-com"># http://localhost:3000</span></co
     <section id="auth">
       <span class="eyebrow">Security</span>
       <h2>Auth &amp; roles</h2>
-      <p>Login (<code>POST /api/auth/login</code>) verifies a bcrypt hash, enforces the concurrent-session cap, and sets an <strong>HttpOnly <code>auth-token</code> cookie</strong> (a <code>jose</code>-signed JWT carrying <code>userId</code>, <code>email</code>, <code>role</code>, <code>organizationId</code>). <code>src/proxy.ts</code> validates it on every protected route and redirects unauthenticated page requests to <code>/login</code>. Microsoft OAuth2 (server-side, PKCE) is also supported.</p>
+      <p>Login (<code>POST /api/auth/login</code>) verifies a bcrypt hash, enforces the concurrent-session cap, and sets an <strong>HttpOnly <code>auth-token</code> cookie</strong> (a <code>jose</code>-signed JWT carrying <code>userId</code>, <code>email</code>, <code>role</code>, <code>organizationId</code>). <code>src/proxy.ts</code> validates it on every protected route and redirects unauthenticated page requests to <code>/login</code>.</p>
       <h3>Roles</h3>
       <div class="role-grid">
         <div class="role"><b>SUPER_ADMIN</b><span>All orgs, all settings</span></div>

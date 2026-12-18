@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,23 +12,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
-  const params = await searchParams
-
-  // Microsoft OAuth callback: if Microsoft redirects here with code & state,
-  // forward to the callback API route to complete the login flow.
-  if (params.code && params.state) {
-    const callbackParams = new URLSearchParams({
-      code: String(params.code),
-      state: String(params.state),
-    })
-    redirect(`/api/auth/microsoft/callback?${callbackParams.toString()}`)
-  }
-
+export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header */}

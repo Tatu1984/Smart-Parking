@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
               "font-src 'self'",
               // connect-src allows hls.js to fetch the HLS manifest + segments
               // (from self and, for edge/tunnelled playback, any https host).
-              "connect-src 'self' https: https://login.microsoftonline.com https://*.sentry.io wss: ws:",
+              "connect-src 'self' https: https://*.sentry.io wss: ws:",
               // media-src lets the <video> element play HLS segments (blob:/https).
               "media-src 'self' blob: data: https:",
               "frame-ancestors 'none'",

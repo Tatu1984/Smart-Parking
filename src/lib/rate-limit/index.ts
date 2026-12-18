@@ -27,7 +27,6 @@ const DEFAULT_CONFIG: RateLimitConfig = {
 // Route-specific limits
 const ROUTE_LIMITS: Record<string, RateLimitConfig> = {
   '/api/auth/login': { windowMs: 60000, maxRequests: 5 }, // 5 per minute
-  '/api/auth/microsoft': { windowMs: 60000, maxRequests: 5 }, // 5 per minute
   '/api/auth/register': { windowMs: 60000, maxRequests: 3 }, // 3 per minute
   '/api/mobile/auth/login': { windowMs: 60000, maxRequests: 5 }, // 5 per minute
   '/api/mobile/auth/register': { windowMs: 60000, maxRequests: 3 }, // 3 per minute

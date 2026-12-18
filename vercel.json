@@ -14,11 +14,11 @@
   "crons": [
     {
       "path": "/api/cron/cleanup-sessions",
-      "schedule": "0 * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/cron/evaluate-alerts",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 1 * * *"
     }
   ]
 }

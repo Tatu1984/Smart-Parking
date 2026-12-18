@@ -62,10 +62,6 @@ export interface LoginResponse {
   }
 }
 
-export interface MicrosoftLoginRequest {
-  idToken: string
-}
-
 // User Types
 export interface UserProfile {
   id: string

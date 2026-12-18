@@ -2,7 +2,7 @@
 // Handles all authentication-related operations
 
 import { apiClient, API_ENDPOINTS } from '@/lib/api'
-import type { LoginRequest, LoginResponse, MicrosoftLoginRequest, UserProfile } from '@/lib/api/types'
+import type { LoginRequest, LoginResponse, UserProfile } from '@/lib/api/types'
 
 export const authService = {
   /**
@@ -10,13 +10,6 @@ export const authService = {
    */
   async login(credentials: LoginRequest): Promise<LoginResponse> {
     return apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
-  },
-
-  /**
-   * Login with Microsoft account
-   */
-  async loginWithMicrosoft(data: MicrosoftLoginRequest): Promise<LoginResponse> {
-    return apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.MICROSOFT, data)
   },
 
   /**

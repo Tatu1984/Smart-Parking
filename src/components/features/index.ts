@@ -2,7 +2,6 @@
 // Re-export all feature-specific components
 
 // Auth components
-export { MicrosoftLoginButton } from '../auth/microsoft-login-button'
 
 // Dashboard components
 export { Header } from '../dashboard/header'

@@ -42,7 +42,6 @@ export const APP_CONFIG = {
 
   // Feature Flags
   FEATURES: {
-    MICROSOFT_LOGIN: Boolean(ENV.AZURE_AD_CLIENT_ID),
     PAYMENTS: Boolean(ENV.RAZORPAY_KEY_ID || ENV.STRIPE_SECRET_KEY),
     REAL_TIME_UPDATES: true,
     ANALYTICS_DASHBOARD: true,
