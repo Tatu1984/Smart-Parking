@@ -64,6 +64,13 @@ export function Header({ parkingLots = [] }: HeaderProps) {
   const router = useRouter()
   const { theme, setTheme } = useTheme()
   const { selectedParkingLotId, setSelectedParkingLot } = useDashboardStore()
+
+  // With a single lot there is nothing to choose, so select it.
+  useEffect(() => {
+    if (parkingLots.length === 1 && selectedParkingLotId !== parkingLots[0].id) {
+      setSelectedParkingLot(parkingLots[0].id)
+    }
+  }, [parkingLots, selectedParkingLotId, setSelectedParkingLot])
   const { toggleSidebar } = useUIStore()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)

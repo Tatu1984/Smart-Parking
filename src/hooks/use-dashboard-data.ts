@@ -104,7 +104,8 @@ export function useDashboardData(parkingLotId?: string) {
         const parkingStats = await statsRes.json()
         if (parkingStats.success) {
           statsData = {
-            ...parkingStats.data,
+            avgDuration: 0,
+            ...parkingStats.data.stats,
             activeTokens,
             onlineCameras,
             totalCameras,
@@ -156,7 +157,7 @@ export function useDashboardData(parkingLotId?: string) {
             id: `tx-${t.id}`,
             type: 'payment',
             title: t.paymentStatus === 'COMPLETED' ? 'Payment Received' : 'Payment Pending',
-            description: `Token ${t.token?.tokenNumber || 'N/A'} - ${t.paymentMethod || 'N/A'} - Rs ${t.amount}`,
+            description: `Token ${t.token?.tokenNumber || 'N/A'} - ${t.paymentMethod || 'N/A'} - Rs ${((t.netAmount ?? 0) / 100).toFixed(2)}`,
             time: timeAgo,
             status: t.paymentStatus === 'COMPLETED' ? 'success' : t.paymentStatus === 'FAILED' ? 'error' : undefined,
           })

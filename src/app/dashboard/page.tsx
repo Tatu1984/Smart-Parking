@@ -8,6 +8,7 @@ import { ParkingMap } from '@/components/dashboard/parking-map'
 import { LiveSessions } from '@/components/dashboard/live-sessions'
 import { formatCurrency, type CurrencyCode } from '@/lib/utils/currency'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
+import { useDashboardStore } from '@/store'
 import {
   ParkingSquare,
   Car,
@@ -43,7 +44,8 @@ const emptyStats = {
 }
 
 export default function DashboardPage() {
-  const { stats: apiStats, zones, activities, loading, error, lastUpdated, refresh, occupancyData } = useDashboardData()
+  const selectedParkingLotId = useDashboardStore((s) => s.selectedParkingLotId)
+  const { stats: apiStats, zones, activities, loading, error, lastUpdated, refresh, occupancyData } = useDashboardData(selectedParkingLotId ?? undefined)
 
   // Use API data or empty defaults
   const stats = apiStats || emptyStats
