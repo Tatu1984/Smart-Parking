@@ -71,7 +71,9 @@ class ParkingPipeline:
             mqtt_enabled=config.mqtt_enabled,
             mqtt_host=config.mqtt_host,
             mqtt_port=config.mqtt_port,
-            mqtt_topic_prefix=config.mqtt_topic_prefix
+            mqtt_topic_prefix=config.mqtt_topic_prefix,
+            api_key=config.api_key,
+            min_track_hits=config.min_track_hits
         )
 
         # Optimization components
@@ -228,6 +230,8 @@ class ParkingPipeline:
             detections=[d.to_dict() for d in detections],
             slot_updates=slot_updates,
             frame_number=frame_data.frame_number,
+            frame_width=frame.shape[1],
+            frame_height=frame.shape[0],
             zone_id=self._get_zone_id(camera_id)
         )
         await self.publisher.publish(event)

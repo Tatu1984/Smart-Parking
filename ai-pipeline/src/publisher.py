@@ -5,12 +5,16 @@ Sends detection events to the Next.js API and optionally MQTT
 import asyncio
 import json
 import logging
+from collections import deque
 from typing import List, Dict, Optional
 from dataclasses import dataclass
 from datetime import datetime
 import aiohttp
 
 logger = logging.getLogger(__name__)
+
+MAX_REMEMBERED_TRACKS = 5000
+MAX_WAITING_EVENTS = 1000  # oldest are dropped if the API stays down
 
 
 @dataclass
@@ -22,6 +26,8 @@ class DetectionEvent:
     detections: List[Dict]
     slot_updates: List[Dict]
     frame_number: int
+    frame_width: int
+    frame_height: int
     zone_id: Optional[str] = None
 
     def to_dict(self) -> Dict:
@@ -49,7 +55,9 @@ class EventPublisher:
         mqtt_enabled: bool = False,
         mqtt_host: str = "localhost",
         mqtt_port: int = 1883,
-        mqtt_topic_prefix: str = "sparking/detection"
+        mqtt_topic_prefix: str = "sparking/detection",
+        api_key: str = "",
+        min_track_hits: int = 3
     ):
         self.api_endpoint = api_endpoint
         self.batch_size = batch_size
@@ -59,7 +67,14 @@ class EventPublisher:
         self.mqtt_port = mqtt_port
         self.mqtt_topic_prefix = mqtt_topic_prefix
 
+        self.api_key = api_key
+        self.min_track_hits = min_track_hits
+
         self._queue: List[DetectionEvent] = []
+        self._outbox: deque = deque(maxlen=MAX_WAITING_EVENTS)
+        self._track_hits: Dict[tuple, int] = {}
+        self._flush_now = asyncio.Event()
+        self._flush_lock = asyncio.Lock()
         self._session: Optional[aiohttp.ClientSession] = None
         self._mqtt_client = None
         self._running = False
@@ -72,6 +87,8 @@ class EventPublisher:
             headers={"Content-Type": "application/json"}
         )
         self._running = True
+        if not self.api_key:
+            logger.warning("DETECTION_API_KEY is not set: the API will reject every detection")
 
         if self.mqtt_enabled:
             await self._connect_mqtt()
@@ -92,8 +109,7 @@ class EventPublisher:
                 pass
 
         # Flush remaining events
-        if self._queue:
-            await self._flush()
+        await self._flush()
 
         if self._session:
             await self._session.close()
@@ -104,12 +120,11 @@ class EventPublisher:
         logger.info("Event publisher stopped")
 
     async def publish(self, event: DetectionEvent):
-        """Queue an event for publishing"""
+        """Queue an event; the flush task sends it, so detection never waits for the network"""
         self._queue.append(event)
 
-        # Immediate flush if batch size reached
         if len(self._queue) >= self.batch_size:
-            await self._flush()
+            self._flush_now.set()
 
     async def publish_slot_update(
         self,
@@ -151,44 +166,83 @@ class EventPublisher:
     async def _flush_loop(self):
         """Background task to flush events periodically"""
         while self._running:
-            await asyncio.sleep(self.flush_interval)
-            if self._queue:
-                await self._flush()
+            try:
+                await asyncio.wait_for(self._flush_now.wait(), timeout=self.flush_interval)
+            except asyncio.TimeoutError:
+                pass
+            self._flush_now.clear()
+            await self._flush()
+
+    def _to_api_events(self, event: DetectionEvent) -> List[Dict]:
+        """
+        One VEHICLE_DETECTED event per vehicle, in the shape of the API's
+        detectionEventSchema (bbox as fractions of the frame). A track is
+        reported once, when it has been seen min_track_hits times.
+        """
+        def fraction(value: float, size: int) -> float:
+            return min(1.0, max(0.0, value / size))
+
+        api_events = []
+        for det in event.detections:
+            key = (event.camera_id, det["trackId"])
+            hits = self._track_hits.pop(key, 0) + 1
+            self._track_hits[key] = hits  # re-insert: oldest tracks stay first
+            if len(self._track_hits) > MAX_REMEMBERED_TRACKS:
+                del self._track_hits[next(iter(self._track_hits))]
+            if hits != self.min_track_hits:
+                continue
+            box = det["bbox"]
+            left = fraction(box["x"], event.frame_width)
+            top = fraction(box["y"], event.frame_height)
+            right = fraction(box["x"] + box["width"], event.frame_width)
+            bottom = fraction(box["y"] + box["height"], event.frame_height)
+            api_events.append({
+                "cameraId": event.camera_id,
+                "eventType": "VEHICLE_DETECTED",
+                "objectType": "vehicle",
+                "vehicleType": det["className"],
+                "confidence": det["confidence"],
+                "trackingId": str(det["trackId"]),
+                "bbox": {"x": left, "y": top, "width": round(right - left, 6), "height": round(bottom - top, 6)},
+            })
+        return api_events
+
+    async def _send_outbox(self):
+        """Send waiting events in order; keep them if the API is unreachable"""
+        while self._outbox:
+            body = self._outbox[0]
+            label = f"{body['vehicleType']} track {body['trackingId']} on {body['cameraId']}"
+            try:
+                async with self._session.post(
+                    self.api_endpoint, json=body, headers={"x-api-key": self.api_key}
+                ) as response:
+                    if response.status >= 500:
+                        logger.warning(f"API returned {response.status}, will retry {label}")
+                        return
+                    if response.status == 200:
+                        logger.info(f"Delivered {label} ({body['confidence']:.2f})")
+                    else:
+                        logger.warning(f"API rejected {label}: {response.status} {(await response.text())[:200]}")
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                logger.error(f"API unreachable, will retry {label}: {e}")
+                return
+            self._outbox.popleft()
 
     async def _flush(self):
         """Flush queued events to API"""
-        if not self._queue:
+        async with self._flush_lock:
+            await self._flush_queue()
+
+    async def _flush_queue(self):
+        if not self._queue and not self._outbox:
             return
 
         events = self._queue.copy()
         self._queue.clear()
 
-        # Prepare batch payload
-        payload = {
-            "events": [e.to_dict() for e in events],
-            "timestamp": datetime.utcnow().isoformat() + "Z"
-        }
-
-        try:
-            async with self._session.post(
-                self.api_endpoint,
-                json=payload
-            ) as response:
-                if response.status == 200:
-                    logger.debug(f"Published {len(events)} events")
-                else:
-                    text = await response.text()
-                    logger.warning(f"API returned {response.status}: {text}")
-                    # Re-queue events on failure
-                    self._queue = events + self._queue
-
-        except aiohttp.ClientError as e:
-            logger.error(f"HTTP error publishing events: {e}")
-            # Re-queue events on failure
-            self._queue = events + self._queue
-
-        except Exception as e:
-            logger.error(f"Failed to publish events: {e}")
+        for event in events:
+            self._outbox.extend(self._to_api_events(event))
+        await self._send_outbox()
 
         # Publish to MQTT if enabled
         if self.mqtt_enabled and self._mqtt_client:

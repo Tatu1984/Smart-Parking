@@ -35,6 +35,7 @@ class PipelineConfig:
     """Main pipeline configuration"""
     # API endpoint
     api_endpoint: str = "http://localhost:3000/api/realtime/detection"
+    api_key: str = ""  # DETECTION_API_KEY of the web app
     api_batch_size: int = 10
     api_interval_ms: int = 1000
 
@@ -104,6 +105,7 @@ def load_config(config_path: str = None) -> PipelineConfig:
 
     # Override with environment variables
     config.api_endpoint = os.getenv('API_ENDPOINT', config.api_endpoint)
+    config.api_key = os.getenv('DETECTION_API_KEY', config.api_key)
     config.device = os.getenv('DEVICE', config.device)
     config.mqtt_host = os.getenv('MQTT_HOST', config.mqtt_host)
     config.mqtt_port = int(os.getenv('MQTT_PORT', str(config.mqtt_port)))
