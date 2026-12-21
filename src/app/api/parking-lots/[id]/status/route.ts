@@ -39,7 +39,7 @@ export async function GET(
 
     const zones = parkingLot.zones.map((zone) => {
       const zoneTotal = zone.slots.length
-      const zoneAvailable = zone.slots.filter((s) => s.status === 'AVAILABLE').length
+      const zoneAvailable = zone.slots.filter((s) => s.status === 'AVAILABLE' && !s.isOccupied).length
       totalSlots += zoneTotal
       availableSlots += zoneAvailable
 
