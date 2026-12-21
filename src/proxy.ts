@@ -34,7 +34,7 @@ function verifyCsrfToken(token: string, storedToken: string): boolean {
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
 
 const RATE_LIMIT_WINDOW = 60000 // 1 minute
-const RATE_LIMIT_MAX = 100 // requests per window
+const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 100 // requests per window
 
 function checkEdgeRateLimit(identifier: string): { limited: boolean; remaining: number } {
   const now = Date.now()
