@@ -21,12 +21,15 @@ export function PaymentStep({
   note,
   upiVpa,
   busy,
+  large = false,
   onPay,
 }: {
   amountPaise: number
   note: string
   upiVpa: string
   busy: boolean
+  /** Finger-sized controls, for the kiosk. */
+  large?: boolean
   onPay: (method: GatePaymentMethod) => void
 }) {
   const [method, setMethod] = useState<GatePaymentMethod>('UPI')
@@ -41,9 +44,9 @@ export function PaymentStep({
     <div className="space-y-3">
       <div className="grid grid-cols-4 gap-2">
         {METHODS.map(({ value, label, icon: Icon }) => (
-          <Button key={value} variant={method === value ? 'default' : 'outline'} onClick={() => setMethod(value)} className="flex-col h-auto py-2">
-            <Icon className="h-4 w-4" />
-            <span className="text-xs">{label}</span>
+          <Button key={value} variant={method === value ? 'default' : 'outline'} onClick={() => setMethod(value)} className={`flex-col h-auto ${large ? 'py-4' : 'py-2'}`}>
+            <Icon className={large ? 'size-7' : 'h-4 w-4'} />
+            <span className={large ? 'text-lg' : 'text-xs'}>{label}</span>
           </Button>
         ))}
       </div>
@@ -51,10 +54,10 @@ export function PaymentStep({
         <div className="flex items-center gap-3 rounded-lg border p-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
           <img src={qr} alt="UPI payment QR" className="h-32 w-32" />
-          <p className="text-sm text-muted-foreground">Scan to pay {formatRupees(amountPaise)} (demo payee, no money moves).</p>
+          <p className={`text-muted-foreground ${large ? 'text-lg' : 'text-sm'}`}>Scan to pay {formatRupees(amountPaise)} (demo payee, no money moves).</p>
         </div>
       )}
-      <Button className="w-full" disabled={busy} onClick={() => onPay(method)}>
+      <Button className={`w-full ${large ? 'h-16 text-xl' : ''}`} disabled={busy} onClick={() => onPay(method)}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         Mark {formatRupees(amountPaise)} paid by {METHODS.find((m) => m.value === method)!.label}
       </Button>
