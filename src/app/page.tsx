@@ -64,7 +64,7 @@ export default function HomePage() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
             </span>
-            Powered by Intel OpenVINO & DL Streamer
+            Powered by YOLOv9 & ONNX Runtime
           </div>
 
           <h1 className="max-w-4xl text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
@@ -77,8 +77,8 @@ export default function HomePage() {
           </h1>
 
           <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-            Transform your parking facility with real-time computer vision detection,
-            intelligent allocation, and seamless vehicle tracking. Built for airports,
+            Run your parking facility with AI number-plate recognition, automatic
+            slot allocation, and live vehicle sessions. Built for airports,
             malls, cinemas, and commercial complexes.
           </p>
 
@@ -97,15 +97,15 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 pt-8 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              <span>99.5% Detection Accuracy</span>
+              <span>Plates Read On-Site</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              <span>&lt;100ms Latency</span>
+              <span>No GPU Needed</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              <span>Edge-First Architecture</span>
+              <span>Works With RTSP Cameras</span>
             </div>
           </div>
         </div>
@@ -120,8 +120,8 @@ export default function HomePage() {
               Everything You Need for Smart Parking
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-              A comprehensive solution combining AI vision, real-time analytics,
-              and seamless hardware integration.
+              AI number-plate recognition, live operations, billing,
+              and camera integration in one system.
             </p>
           </div>
 
@@ -130,7 +130,7 @@ export default function HomePage() {
               {
                 icon: Camera,
                 title: 'AI Vision Detection',
-                description: 'Real-time slot-level detection using Intel DL Streamer with YOLOv10/v11 models. Supports 50+ cameras per edge server.',
+                description: 'Reads number plates at the gate with YOLOv9 and ONNX Runtime, and detects cars, motorcycles, buses and trucks in live camera streams with YOLOv8.',
                 color: 'blue',
                 gradient: 'from-blue-500/10 to-blue-600/5',
                 iconBg: 'bg-blue-500/10',
@@ -139,7 +139,7 @@ export default function HomePage() {
               {
                 icon: Zap,
                 title: 'Smart Allocation',
-                description: 'Intelligent slot assignment based on vehicle type, zone preferences, accessibility needs, and EV charging requirements.',
+                description: 'Assigns the first free slot that suits the vehicle type, starting from the lowest level.',
                 color: 'emerald',
                 gradient: 'from-emerald-500/10 to-emerald-600/5',
                 iconBg: 'bg-emerald-500/10',
@@ -147,8 +147,8 @@ export default function HomePage() {
               },
               {
                 icon: BarChart3,
-                title: 'Real-time Analytics',
-                description: 'Live dashboards with occupancy trends, revenue analytics, peak usage patterns, and predictive insights.',
+                title: 'Live Dashboard',
+                description: 'Occupancy by zone, today\'s revenue, active tokens and every kiosk session on one screen, with CSV report export.',
                 color: 'violet',
                 gradient: 'from-violet-500/10 to-violet-600/5',
                 iconBg: 'bg-violet-500/10',
@@ -156,8 +156,8 @@ export default function HomePage() {
               },
               {
                 icon: Shield,
-                title: 'Edge-First Architecture',
-                description: '100% operational without internet. Local database ensures zero downtime with automatic cloud sync when connected.',
+                title: 'On-Site AI',
+                description: 'Plate reading and camera streaming run on a PC at your site. No GPU, model training or third-party AI service needed.',
                 color: 'amber',
                 gradient: 'from-amber-500/10 to-amber-600/5',
                 iconBg: 'bg-amber-500/10',
@@ -165,8 +165,8 @@ export default function HomePage() {
               },
               {
                 icon: ParkingSquare,
-                title: 'Hardware Integration',
-                description: 'Seamless integration with boom barriers, LED displays, ticket printers, and EV chargers via RS-485/GPIO.',
+                title: 'Camera & Gate Integration',
+                description: 'Connects existing IP cameras and recorders over RTSP, and sends open and close commands to gates over HTTP. Other gate hardware is integrated per site.',
                 color: 'cyan',
                 gradient: 'from-cyan-500/10 to-cyan-600/5',
                 iconBg: 'bg-cyan-500/10',
@@ -174,8 +174,8 @@ export default function HomePage() {
               },
               {
                 icon: Smartphone,
-                title: 'Mobile Apps',
-                description: 'Cross-platform iOS/Android apps with QR scanning, navigation, and payments. Operator app for management.',
+                title: 'Mobile API',
+                description: 'A dedicated API for vehicles, sessions, wallet and QR validation. Custom iOS or Android apps are built on request.',
                 color: 'pink',
                 gradient: 'from-pink-500/10 to-pink-600/5',
                 iconBg: 'bg-pink-500/10',
@@ -209,7 +209,7 @@ export default function HomePage() {
               Built with Modern Technology
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-              Enterprise-grade stack designed for performance, reliability, and scalability.
+              The components SParking runs on today.
             </p>
           </div>
 
@@ -218,25 +218,25 @@ export default function HomePage() {
               {
                 label: 'AI',
                 title: 'AI/ML Stack',
-                description: 'Intel OpenVINO, DL Streamer, YOLOv10/v11, GStreamer',
+                description: 'YOLOv9, YOLOv8, ONNX Runtime, PyTorch, OpenCV',
                 gradient: 'from-blue-600 to-blue-400',
               },
               {
                 label: 'BE',
                 title: 'Backend',
-                description: 'Node.js, Express, PostgreSQL, Prisma, Redis, Socket.IO',
+                description: 'Node.js, Next.js API, PostgreSQL, Prisma, Socket.IO',
                 gradient: 'from-emerald-600 to-emerald-400',
               },
               {
                 label: 'FE',
                 title: 'Frontend',
-                description: 'Next.js 15, React, TypeScript, Tailwind CSS, shadcn/ui',
+                description: 'Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui',
                 gradient: 'from-violet-600 to-violet-400',
               },
               {
                 label: 'HW',
                 title: 'Infrastructure',
-                description: 'Docker, Intel Core Ultra/Xeon, NPU/GPU, Nginx',
+                description: 'Docker, MediaMTX, FastAPI',
                 gradient: 'from-amber-600 to-amber-400',
               },
             ].map((tech) => (
