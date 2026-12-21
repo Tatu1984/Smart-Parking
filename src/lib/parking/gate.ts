@@ -61,8 +61,17 @@ export async function gateExit(input: { parkingLotId: string; licensePlate: stri
   const active = await prisma.token.findFirst({
     where: { parkingLotId: input.parkingLotId, licensePlate: plate, status: 'ACTIVE' },
   })
-  if (!active) throw new GateError(404, 'No car with this plate inside')
-  return completeToken(active.id)
+  if (active) return completeToken(active.id)
+
+  // Already through the exit but not paid: show the same bill again.
+  const unpaid = await prisma.transaction.findFirst({
+    where: { parkingLotId: input.parkingLotId, paymentStatus: 'PENDING', token: { tokenType: 'ANPR', licensePlate: plate } },
+    orderBy: { exitTime: 'desc' },
+    include: { token: { include: { allocatedSlot: { select: { slotNumber: true } } } } },
+  })
+  if (!unpaid) throw new GateError(404, 'No car with this plate inside')
+  const { token, ...transaction } = unpaid
+  return { token, transaction }
 }
 
 export async function payTransaction(input: { transactionId: string; paymentMethod: PaymentMethod }) {

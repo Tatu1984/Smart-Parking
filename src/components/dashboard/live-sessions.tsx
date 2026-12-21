@@ -5,13 +5,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Timer, CheckCircle2, Clock } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Timer, CheckCircle2, ChevronDown, Clock } from 'lucide-react'
+import { toast } from 'sonner'
 import { formatElapsed, formatRupees } from '@/lib/gate-demo/format'
 
 interface Lot { id: string; name: string }
 interface Inside { tokenId: string; tokenNumber: string; licensePlate: string; entryTime: string; slotNumber: string | null; zoneName: string | null; vehicleType: string | null }
 interface Pending { transactionId: string; licensePlate: string | null; netAmount: number; duration: number }
 interface Completed { transactionId: string; licensePlate: string | null; tokenNumber: string | null; duration: number; netAmount: number; paymentMethod: string | null; paidAt: string; receiptNumber: string }
+
+const PAYMENT_METHODS = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'UPI', label: 'UPI' },
+  { value: 'WALLET', label: 'Wallet' },
+]
 
 /** Journeys started at the kiosk: cars inside with running timers, unpaid exits, and today's completed journeys. */
 export function LiveSessions() {
@@ -21,6 +31,7 @@ export function LiveSessions() {
   const [inside, setInside] = useState<Inside[]>([])
   const [pending, setPending] = useState<Pending[]>([])
   const [completed, setCompleted] = useState<Completed[]>([])
+  const [paying, setPaying] = useState<string | null>(null)
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -55,6 +66,25 @@ export function LiveSessions() {
     const t = setInterval(load, 3000)
     return () => { cancelled = true; clearTimeout(first); clearInterval(t) }
   }, [lotId])
+
+  async function markPaid(bill: Pending, paymentMethod: string) {
+    setPaying(bill.transactionId)
+    try {
+      const res = await fetch('/api/gate-demo/pay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transactionId: bill.transactionId, paymentMethod }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.error || 'Could not record the payment')
+      setPending((list) => list.filter((p) => p.transactionId !== bill.transactionId))
+      toast.success(`${bill.licensePlate}: ${formatRupees(bill.netAmount)} recorded as paid`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not record the payment')
+    } finally {
+      setPaying(null)
+    }
+  }
 
   return (
     <Card>
@@ -95,7 +125,23 @@ export function LiveSessions() {
                 <TableRow key={p.transactionId}>
                   <TableCell className="font-mono font-semibold">{p.licensePlate}</TableCell>
                   <TableCell colSpan={2}><Badge variant="secondary"><Clock className="mr-1 h-3 w-3" />At exit · payment due</Badge></TableCell>
-                  <TableCell className="text-right">{formatRupees(p.netAmount)}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-3">
+                      {formatRupees(p.netAmount)}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="sm" variant="outline" disabled={paying === p.transactionId}>
+                            Mark paid <ChevronDown className="h-3 w-3" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {PAYMENT_METHODS.map((m) => (
+                            <DropdownMenuItem key={m.value} onSelect={() => markPaid(p, m.value)}>{m.label}</DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

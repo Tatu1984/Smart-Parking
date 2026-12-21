@@ -4,7 +4,7 @@ const db = vi.hoisted(() => ({
   token: { findFirst: vi.fn(), findMany: vi.fn() },
   slot: { update: vi.fn() },
   slotOccupancy: { create: vi.fn() },
-  transaction: { findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+  transaction: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), findMany: vi.fn() },
 }))
 const tokens = vi.hoisted(() => ({ createToken: vi.fn(), completeToken: vi.fn() }))
 vi.mock('@/lib/db', () => ({ default: db, prisma: db }))
@@ -79,7 +79,29 @@ describe('gateEntry vehicle types', () => {
 describe('gateExit', () => {
   it('returns 404 when no car with that plate is inside', async () => {
     db.token.findFirst.mockResolvedValue(null)
+    db.transaction.findFirst.mockResolvedValue(null)
     await expectGateError(gateExit({ parkingLotId: 'lot1', licensePlate: 'KL7BJ5559' }), 404, /No car with this plate inside/)
+  })
+
+  it('brings back the unpaid bill of a car that already went through exit', async () => {
+    const token = { id: 't1', licensePlate: 'KL7BJ5559', allocatedSlot: { slotNumber: 'B2-002' } }
+    db.token.findFirst.mockResolvedValue(null)
+    db.transaction.findFirst.mockResolvedValue({ id: 'tx1', netAmount: 4720, paymentStatus: 'PENDING', token })
+    const out = await gateExit({ parkingLotId: 'lot1', licensePlate: 'kl 7bj 5559' })
+    expect(db.transaction.findFirst.mock.calls[0][0].where).toEqual({
+      parkingLotId: 'lot1', paymentStatus: 'PENDING', token: { tokenType: 'ANPR', licensePlate: 'KL7BJ5559' },
+    })
+    expect(out.token).toEqual(token)
+    expect(out.transaction).toEqual({ id: 'tx1', netAmount: 4720, paymentStatus: 'PENDING' })
+    expect(tokens.completeToken).not.toHaveBeenCalled()
+  })
+
+  it('bills the new visit when the car is inside again, even with an older unpaid bill', async () => {
+    db.token.findFirst.mockResolvedValue({ id: 't2' })
+    tokens.completeToken.mockResolvedValue({ token: { id: 't2' }, transaction: { id: 'tx2' } })
+    const out = await gateExit({ parkingLotId: 'lot1', licensePlate: 'KL7BJ5559' })
+    expect(out.transaction.id).toBe('tx2')
+    expect(db.transaction.findFirst).not.toHaveBeenCalled()
   })
 
   it('completes the active token without payment', async () => {
