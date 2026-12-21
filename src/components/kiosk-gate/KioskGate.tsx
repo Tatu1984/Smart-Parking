@@ -163,7 +163,7 @@ export function KioskGate({ initialLotId, upiVpa }: { initialLotId?: string; upi
   const showCamera = !['ticket', 'bill', 'done'].includes(stage.kind)
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-10 bg-gradient-to-br from-neutral-50 via-neutral-100 to-neutral-200 sm:flex-row sm:py-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-neutral-50 via-neutral-100 to-neutral-200 sm:py-4">
       <KioskCabinet>
         <div className="flex h-full flex-col gap-5 bg-gradient-to-br from-gray-900 to-gray-800 p-6 text-white">
           <header className="flex items-start justify-between gap-4">
@@ -171,33 +171,70 @@ export function KioskGate({ initialLotId, upiVpa }: { initialLotId?: string; upi
               <h1 className="truncate text-3xl font-bold">{lot?.name ?? 'SParking'}</h1>
               <p className="truncate text-lg text-gray-400">{lot?.address}</p>
             </div>
-            <div className="shrink-0 text-right">
-              <div className="font-mono text-2xl">{new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-              <div className={`text-lg font-semibold ${accent}`}>{mode === 'entry' ? 'Entry' : 'Exit'}</div>
-            </div>
+            <div className="shrink-0 font-mono text-2xl leading-9">{new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
           </header>
 
+          <div className="flex shrink-0 rounded-2xl bg-gray-950/50 p-1.5 text-xl font-semibold">
+            <button onClick={() => reset('entry')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 ${mode === 'entry' ? 'bg-green-600' : 'text-gray-400'}`}>
+              <LogIn className="h-6 w-6" /> Entry
+            </button>
+            <button onClick={() => reset('exit')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 ${mode === 'exit' ? 'bg-orange-600' : 'text-gray-400'}`}>
+              <LogOut className="h-6 w-6" /> Exit
+            </button>
+          </div>
+
           {showCamera && (
-            <div className="flex h-[330px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-black">
+            <div className="relative flex h-[300px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-black">
               {image ? (
-                <div style={{ width: `min(100%, ${Math.round((330 * image.width) / image.height)}px)` }}>
+                <div style={{ width: `min(100%, ${Math.round((300 * image.width) / image.height)}px)` }}>
                   <PlateImage url={image.url} width={image.width} height={image.height} box={box} />
                 </div>
               ) : liveUrl ? (
                 <HlsPlayer src={liveUrl} videoRef={videoRef} autoPlay muted className="h-full w-full object-contain" />
               ) : (
-                <p className="text-xl text-gray-500">{mode === 'entry' ? 'Waiting for a car to arrive…' : 'Waiting for a car to leave…'}</p>
+                <ScanLine className={`h-24 w-24 ${accent}`} />
+              )}
+              {stage.kind === 'waiting' && cams.length > 0 && (
+                <select value={camId} onChange={(e) => setCamId(e.target.value)} aria-label="Live camera"
+                  className="absolute right-3 top-3 max-w-60 rounded-lg bg-gray-800/90 px-3 py-2 text-base">
+                  <option value="">Live camera…</option>
+                  {cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+              {stage.kind === 'waiting' && liveUrl && (
+                <button onClick={() => videoRef.current && arrive(() => captureVideoFrame(videoRef.current!))}
+                  className="absolute bottom-3 flex items-center gap-2 rounded-full bg-blue-600 px-8 py-3 text-xl font-semibold shadow-lg">
+                  <Camera className="h-6 w-6" /> Snap
+                </button>
               )}
             </div>
           )}
 
           <main className="flex min-h-0 flex-1 flex-col justify-center gap-5">
             {stage.kind === 'waiting' && (
-              <div className="text-center">
-                <ScanLine className={`mx-auto mb-6 h-24 w-24 ${accent}`} />
-                <p className="text-4xl font-bold">{mode === 'entry' ? 'Welcome' : 'Leaving?'}</p>
-                <p className="mt-3 text-2xl text-gray-300">{mode === 'entry' ? 'Drive up and we read your number plate' : 'Drive up and your fare is calculated from your plate'}</p>
-              </div>
+              <>
+                <div className="text-center">
+                  <p className="text-4xl font-bold">{mode === 'entry' ? 'Welcome' : 'Leaving?'}</p>
+                  <p className="mt-2 text-xl text-gray-300">{mode === 'entry' ? 'Drive up and we read your number plate' : 'Drive up to see your fare'}</p>
+                </div>
+                <div>
+                  <p className="mb-2 text-base text-gray-400">Demo: tap a car to drive it {mode === 'entry' ? 'up to the entry' : 'to the exit'}</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    {SAMPLE_PLATES.map((s) => (
+                      <button key={s.src} onClick={() => arrive(() => prepareImage(s.src))} title={s.label}
+                        className="h-20 overflow-hidden rounded-xl ring-2 ring-transparent hover:ring-blue-400">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- static sample */}
+                        <img src={s.src} alt={s.label} className="h-full w-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {lots.length > 1 && (
+                  <select value={lotId} onChange={(e) => setLotId(e.target.value)} aria-label="Parking lot" className="rounded-lg bg-gray-900 px-3 py-2 text-base">
+                    {lots.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                )}
+              </>
             )}
 
             {(stage.kind === 'reading' || stage.kind === 'working') && (
@@ -286,51 +323,6 @@ export function KioskGate({ initialLotId, upiVpa }: { initialLotId?: string; upi
           </main>
         </div>
       </KioskCabinet>
-
-      {/* Presenter's controls, beside the kiosk: a driver never sees these */}
-      <aside className="w-full max-w-72 space-y-5 p-4 text-gray-900 sm:p-0" aria-label="Demo controls">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Demo controls</h2>
-        <div className="flex rounded-xl bg-white p-1 shadow-sm">
-          <button onClick={() => reset('entry')} className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 ${mode === 'entry' ? 'bg-green-600 text-white' : 'text-gray-600'}`}>
-            <LogIn className="h-5 w-5" /> Entry
-          </button>
-          <button onClick={() => reset('exit')} className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 ${mode === 'exit' ? 'bg-orange-600 text-white' : 'text-gray-600'}`}>
-            <LogOut className="h-5 w-5" /> Exit
-          </button>
-        </div>
-        {lots.length > 1 && (
-          <select value={lotId} onChange={(e) => setLotId(e.target.value)} aria-label="Parking lot" className="w-full rounded-lg bg-white px-3 py-2 text-sm shadow-sm">
-            {lots.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        )}
-        <div className="space-y-2">
-          <p className="text-sm text-gray-600">Tap a car to drive it {mode === 'entry' ? 'up to the entry' : 'to the exit'}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {SAMPLE_PLATES.map((s) => (
-              <button key={s.src} onClick={() => arrive(() => prepareImage(s.src))} title={s.label}
-                className="h-16 overflow-hidden rounded-lg shadow-sm ring-2 ring-transparent hover:ring-blue-500">
-                {/* eslint-disable-next-line @next/next/no-img-element -- static sample */}
-                <img src={s.src} alt={s.label} className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
-        </div>
-        {cams.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-sm text-gray-600">Or use a live camera</p>
-            <select value={camId} onChange={(e) => { reset(mode); setCamId(e.target.value) }} aria-label="Live camera" className="w-full rounded-lg bg-white px-3 py-2 text-sm shadow-sm">
-              <option value="">Live camera…</option>
-              {cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            {liveUrl && (
-              <button onClick={() => videoRef.current && arrive(() => captureVideoFrame(videoRef.current!))} disabled={stage.kind !== 'waiting'}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 font-medium text-white disabled:opacity-40">
-                <Camera className="h-5 w-5" /> Snap
-              </button>
-            )}
-          </div>
-        )}
-      </aside>
     </div>
   )
 }
