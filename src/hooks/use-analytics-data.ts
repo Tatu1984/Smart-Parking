@@ -101,7 +101,7 @@ export function useAnalyticsData(period: string = '7d') {
         if (analyticsData.data.daily) {
           const dailyData: RevenueDataPoint[] = analyticsData.data.daily.map((d: { date: string; revenue: number; transactionCount: number }) => ({
             date: new Date(d.date).toLocaleDateString('en-US', { weekday: 'short' }),
-            revenue: d.revenue / 100, // Convert from paisa
+            revenue: d.revenue, // API returns rupees
             transactions: d.transactionCount,
           }))
           setRevenueData(dailyData)
@@ -111,7 +111,7 @@ export function useAnalyticsData(period: string = '7d') {
         if (analyticsData.data.summary) {
           const s = analyticsData.data.summary
           setSummary({
-            totalRevenue: s.totalRevenue / 100,
+            totalRevenue: s.totalRevenue,
             totalVehicles: s.totalVehicles || 0,
             avgDuration: s.avgDuration || 0,
             peakOccupancy: Math.round((s.peakOccupancy || 0) * 100),

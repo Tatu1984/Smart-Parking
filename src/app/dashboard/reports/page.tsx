@@ -95,14 +95,14 @@ export default function ReportsPage() {
           entryTime: t.token?.entryTime ? new Date(t.token.entryTime).toLocaleString() : 'N/A',
           exitTime: t.token?.exitTime ? new Date(t.token.exitTime).toLocaleString() : 'N/A',
           duration: t.token?.actualDuration || 0,
-          amount: t.amount || 0,
+          amount: (t.netAmount || 0) / 100, // paise to rupees
           paymentMethod: t.paymentMethod || 'N/A',
           paymentStatus: t.paymentStatus || 'PENDING',
         }))
         setTransactions(formattedTx)
 
         // Calculate summary
-        const totalRevenue = formattedTx.reduce((sum, t) => sum + t.amount, 0)
+        const totalRevenue = formattedTx.reduce((sum, t) => sum + (t.paymentStatus === 'COMPLETED' ? t.amount : 0), 0)
         const avgDuration = formattedTx.length > 0
           ? formattedTx.reduce((sum, t) => sum + t.duration, 0) / formattedTx.length
           : 0

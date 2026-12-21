@@ -573,7 +573,7 @@ export default function TokensPage() {
                   <div className="border-t pt-4">
                     <Label className="text-muted-foreground">Estimated Fee</Label>
                     <p className="text-2xl font-bold">
-                      {formatCurrency(selectedToken.estimatedFee || 0, currency)}
+                      {formatCurrency((selectedToken.estimatedFee || 0) / 100, currency)}
                     </p>
                   </div>
                   <div className="flex gap-2">

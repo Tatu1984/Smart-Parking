@@ -46,7 +46,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatCurrency, type CurrencyCode } from '@/lib/utils/currency'
+import { formatCurrency } from '@/lib/utils/currency'
 import { toast } from 'sonner'
 
 interface Transaction {
@@ -111,6 +111,9 @@ function formatDuration(minutes: number | null): string {
   return `${mins}m`
 }
 
+// The API returns transaction amounts in paise.
+const formatPaise = (paise: number) => formatCurrency(paise / 100, 'INR')
+
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
@@ -121,7 +124,6 @@ export default function TransactionsPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [dateRange, setDateRange] = useState({ from: '', to: '' })
 
-  const currency: CurrencyCode = 'INR'
 
   const fetchTransactions = async () => {
     setLoading(true)
@@ -239,7 +241,7 @@ export default function TransactionsPage() {
               <Banknote className="h-6 w-6 text-purple-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{formatCurrency(stats.totalRevenue, currency)}</p>
+              <p className="text-2xl font-bold">{formatPaise(stats.totalRevenue)}</p>
               <p className="text-sm text-muted-foreground">Page Revenue</p>
             </div>
           </CardContent>
@@ -371,10 +373,10 @@ export default function TransactionsPage() {
                         </TableCell>
                         <TableCell>
                           <div>
-                            <span className="font-medium">{formatCurrency(tx.netAmount, currency)}</span>
+                            <span className="font-medium">{formatPaise(tx.netAmount)}</span>
                             {tx.tax > 0 && (
                               <p className="text-xs text-muted-foreground">
-                                +{formatCurrency(tx.tax, currency)} tax
+                                incl. {formatPaise(tx.tax)} tax
                               </p>
                             )}
                           </div>
@@ -461,7 +463,7 @@ export default function TransactionsPage() {
               {/* Summary */}
               <div className="p-4 bg-muted rounded-lg text-center">
                 <p className="text-3xl font-bold">
-                  {formatCurrency(selectedTransaction.netAmount, currency)}
+                  {formatPaise(selectedTransaction.netAmount)}
                 </p>
                 <Badge
                   className="mt-2"
@@ -511,21 +513,21 @@ export default function TransactionsPage() {
               <div className="border-t pt-4 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Gross Amount</span>
-                  <span>{formatCurrency(selectedTransaction.grossAmount, currency)}</span>
+                  <span>{formatPaise(selectedTransaction.grossAmount)}</span>
                 </div>
                 {selectedTransaction.discount > 0 && (
                   <div className="flex justify-between text-sm text-green-600">
                     <span>Discount</span>
-                    <span>-{formatCurrency(selectedTransaction.discount, currency)}</span>
+                    <span>-{formatPaise(selectedTransaction.discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Tax (GST)</span>
-                  <span>{formatCurrency(selectedTransaction.tax, currency)}</span>
+                  <span>{formatPaise(selectedTransaction.tax)}</span>
                 </div>
                 <div className="flex justify-between font-medium pt-2 border-t">
                   <span>Net Amount</span>
-                  <span>{formatCurrency(selectedTransaction.netAmount, currency)}</span>
+                  <span>{formatPaise(selectedTransaction.netAmount)}</span>
                 </div>
               </div>
 
